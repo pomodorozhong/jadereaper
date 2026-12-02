@@ -68,7 +68,7 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | Path | What it is |
 | --- | --- |
 | `core/` | Rust simulation. No dependencies, no bindgen. Its modules are described in [docs/architecture.md](docs/architecture.md). |
-| `core/src/content.rs` | Generated from `content/game.json`: part ids, events, rigs, enemy kinds, skills, cards, rooms, moves |
+| `core/src/content.rs` | Generated from `content/game.json`: part ids, events, rigs, enemy kinds, skills, cards, rooms, moves (the sounds go to `src/content.js` only) |
 | `core/src/lib.rs` | The `jr_*` functions exported to JavaScript, and tests |
 | `core/tests/` | Simulation tests, including whole runs played by the scripted bot in `core/src/bot.rs` |
 | `content/game.json` | All game content, in one file |
@@ -79,7 +79,8 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/boil.js` | The line boil shared with the Lightbox |
 | `src/shader.wgsl` | Paper shapes, cutout shading, paper background |
 | `src/input.js` | Keyboard and gamepad |
-| `src/audio.js` | Synthesized sound effects (no audio files) |
+| `src/audio.js` | Synthesized sound effects (no audio files), played from the recipes in `content/game.json` |
+| `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes |
 | `src/ui.js` | Screens, HUD, menu focus |
 | `src/save.js` | Records and settings in localStorage |
 | `src/data.js` | State indices and button bits, and the generated tables from `src/content.js` |
@@ -150,6 +151,7 @@ Most content is data in `content/game.json`; run `./build.sh` after changing it.
 - New text: add a key to every language in `src/i18n.js`, then use `t(key)` in code or a `data-i18n` attribute in `index.html`. Missing keys fall back to English.
 - New language: add its code to `LANGS` and a table to `STRINGS` in `src/i18n.js`, and to start new players in it, set `DEFAULT_LANG`.
 - New part shape: add a part to `parts` in `content/game.json` and a `case P_<NAME>` in `shape()` in `src/shader.wgsl`; a part without a case is drawn as an ellipse.
+- New or changed sound: tune it in the sound gallery (`?sounds`), press "Copy values" and paste the list over `sounds` in `content/game.json`. A new event needs a sound of the same name there; the menus use `ui` and `confirm`.
 
 ## What is in the game
 

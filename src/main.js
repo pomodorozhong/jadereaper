@@ -19,6 +19,7 @@ import { pickLang, setLang, getLang, nextLang } from "./i18n.js";
 import { BAKE, SIZE, SIZE_ORDER } from "./characters.js";
 import { RIGS, SHEET_KEYS } from "./content.js";
 import { addGallery } from "./gallery.js";
+import { addSoundGallery } from "./sounds.js";
 
 /** Each monster's waddle: how far it tilts each way (degrees) and how often it changes pose (per second).
  * Tuned by the maintainer. Mirrors KINDS in core/src/defs.rs, which the core starts from; the ?debug panel sends
@@ -124,8 +125,9 @@ const POSE_SLIDERS = {
 /** The rigs with 3D poses: the player and the four small enemy kinds. */
 const POSE_RIGS = RIGS.filter((r) => r.sheet);
 
-/** Where the ?debug and ?gallery panels keep tuned values in this browser, so they carry across reloads and
- * between the gallery and the game. "Reset all" clears it; "Copy values" is how values become the defaults. */
+/** Where the ?debug, ?gallery and ?sounds panels keep tuned values in this browser, so they carry across reloads
+ * and between the galleries and the game. "Reset all" clears it; "Copy values" is how values become the defaults.
+ * Each panel saves its own keys and keeps the others' ("sounds" belongs to ?sounds). */
 const DEBUG_STORE = "jadereaper.debug";
 function loadDebugValues() {
 	try {
@@ -240,6 +242,7 @@ function addDebugPanel(renderer, core) {
 	panel.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px"><b>Debug</b><span>
     <label title="Spin every puppet in 3D: turn, lean, lift and bend, to check the paper sheets"><input type="checkbox" id="dbgSpin"> Spin puppets</label>
     <button type="button" id="dbgGallery" title="Open the pose gallery; tuned values carry over" style="${btn}">Gallery</button>
+    <button type="button" id="dbgSounds" title="Open the sound gallery; tuned sounds play in ?debug" style="${btn}">Sounds</button>
     <button type="button" id="dbgCopy" title="Copy the current values as JSON" style="${btn}">Copy values</button>
     <button type="button" id="dbgResetAll" title="Back to the defaults, and forget the values saved in this browser" style="${btn}">Reset all</button>
     <button type="button" id="dbgFold" style="${btn}">Hide</button></span></div>
@@ -252,6 +255,7 @@ function addDebugPanel(renderer, core) {
 	let poses = null;
 	const store = () =>
 		saveDebugValues({
+			...loadDebugValues(),
 			bake: BAKE,
 			look: LOOK,
 			size: SIZE,
@@ -319,6 +323,9 @@ function addDebugPanel(renderer, core) {
 	panel.querySelector("#dbgGallery").onclick = () => {
 		location.search = "?gallery";
 	};
+	panel.querySelector("#dbgSounds").onclick = () => {
+		location.search = "?sounds";
+	};
 	panel.querySelector("#dbgSpin").onchange = (e) =>
 		core.jr_set_debug_spin(e.target.checked ? 1 : 0);
 	panel.querySelector("#dbgCopy").onclick = () =>
@@ -384,7 +391,16 @@ async function boot() {
 	// ?gallery shows every rig in every pose instead of the game, with the ?debug panel to tune them.
 	const params = new URLSearchParams(location.search);
 	const gallery = params.has("gallery") ? addGallery(core, canvas) : null;
-	if (params.has("debug") || gallery) addDebugPanel(renderer, core);
+	if (params.has("debug") || gallery) {
+		addDebugPanel(renderer, core);
+		// Sounds tuned in ?sounds play in the game here; the plain game always uses content/game.json.
+		for (const [name, recipe] of Object.entries(loadDebugValues().sounds ?? {}))
+			audio.setSound(name, recipe);
+	}
+	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.
+	const sounds = params.has("sounds")
+		? addSoundGallery(audio, { load: loadDebugValues, save: saveDebugValues })
+		: null;
 
 	const seed = () => (Math.random() * 0xffffffff) >>> 0;
 	// Views are rebuilt on every read because wasm memory can grow and detach them.
@@ -633,8 +649,10 @@ async function boot() {
 
 		const pad = input.poll(dt);
 		ui.setDevice(pad.device);
-		// While the pose gallery shows, the pad drives it, not the hidden menus behind it.
-		const inGallery = gallery?.(dt, pad) ?? false;
+		// While the pose gallery shows, the pad drives it, not the hidden menus behind it. The sound gallery takes
+		// the keyboard only, so the pad does nothing there.
+		const inGallery = (gallery?.(dt, pad) ?? false) || !!sounds;
+		sounds?.();
 		if (pad.pause && !inGallery) onKey({ pause: true });
 		if (pad.back && !inGallery) back();
 		if (ui.screen && !inGallery) {
