@@ -119,7 +119,8 @@ const LAYER_CHOICES = {
  * Voice lines (the "voices" list, decision 0010): named after an event, each speaks with a `chance` on that event,
  * picking one of its `clips` (files in assets/sounds/) at random. One voice speaks at a time: a higher `priority`
  * cuts the playing line off, a lower or equal one stays silent. `cooldown` is the shortest time between two lines
- * of this entry. `weight`, for skill events, speaks only for skills at least that heavy.
+ * of this entry. `delay` is how long after the event the line starts, so it can land after the impact. `weight`,
+ * for skill events, speaks only for skills at least that heavy.
  */
 const VOICE_FIELDS = {
 	name: null,
@@ -127,6 +128,7 @@ const VOICE_FIELDS = {
 	priority: 1,
 	gain: 0.8,
 	cooldown: 2,
+	delay: 0,
 	weight: "light",
 	clips: null,
 };
@@ -169,6 +171,13 @@ function validateVoices(voices, events, problems) {
 		if (v.cooldown !== undefined && !(isNum(v.cooldown) && v.cooldown >= 0))
 			problems.push(
 				`${where}: "cooldown" should be a number of seconds, 0 or more`,
+			);
+		if (
+			v.delay !== undefined &&
+			!(isNum(v.delay) && v.delay >= 0 && v.delay <= 2)
+		)
+			problems.push(
+				`${where}: "delay" should be a number of seconds from 0 to 2`,
 			);
 		if (v.weight !== undefined) {
 			if (!(v.weight in ENUMS.weight))

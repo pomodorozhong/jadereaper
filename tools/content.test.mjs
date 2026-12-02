@@ -297,6 +297,7 @@ test("rejects bad voices", () => {
 		{ name: "slash", chance: 0.2, weight: "huge", clips: ["Shout.wav"] },
 		{ name: "no_such_event", chance: 1, clips: [] },
 		{ name: "clear", chance: 1, line: 1 },
+		{ name: "levelup", chance: 1, delay: 3, clips: [] },
 		{ name: "hurt", chance: 1, clips: [] },
 	];
 	const problems = validate(c);
@@ -312,6 +313,7 @@ test("rejects bad voices", () => {
 		'unknown field "line"',
 		'needs a "clips" list',
 		'duplicate name "hurt"',
+		'"delay" should be a number of seconds from 0 to 2',
 	])
 		assert.ok(
 			problems.some((p) => p.includes(want)),
@@ -333,6 +335,7 @@ test("voices are generated with defaults and the weight as a number", () => {
 			priority: 1,
 			gain: 0.8,
 			cooldown: 2,
+			delay: 0,
 			weight: 2,
 			clips: ["voice-a.mp3"],
 		},

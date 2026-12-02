@@ -22,6 +22,12 @@ test("after a line ends, the rest keeps equal and lower priorities quiet", () =>
 	assert.equal(voiceTurn(line, 1, 2 + VOICE_REST + 0.01), "speak");
 });
 
+test("a line waiting for its delay counts as playing", () => {
+	const waiting = { start: 1.2, end: 2, priority: 2 };
+	assert.equal(voiceTurn(waiting, 2, 1), null);
+	assert.equal(voiceTurn(waiting, 3, 1), "cut");
+});
+
 test("a clip that has not loaded is never picked", () => {
 	assert.equal(pickClip(["voice-a.mp3", "voice-b.mp3"], null), null);
 });

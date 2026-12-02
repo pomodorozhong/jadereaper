@@ -278,12 +278,16 @@ export function createAudio() {
 		if (!turn) return null;
 		const file = pickClip(v.clips, lastClip[name]);
 		if (!file) return null;
-		return startLine(name, v, file, turn === "cut", stretch);
+		return startLine(name, v, file, turn === "cut", stretch, v.delay ?? 0);
 	}
 
-	/** Start a voice line now, first fading out the playing one when `cut`. */
-	function startLine(name, v, file, cut, stretch = 1) {
+	/**
+	 * Start a voice line `delay` seconds from now (stretched with the scene), first fading out the playing or waiting
+	 * line when `cut`. A line waiting for its delay counts as playing, so the one-voice rules cover it too.
+	 */
+	function startLine(name, v, file, cut, stretch = 1, delay = 0) {
 		const now = ctx.currentTime;
+		const at = now + delay * stretch;
 		if (cut && line && now < line.end) {
 			line.gain.gain.setValueAtTime(line.gain.gain.value, now);
 			line.gain.gain.linearRampToValueAtTime(0, now + VOICE_CUT);
@@ -297,7 +301,7 @@ export function createAudio() {
 		src.buffer = buffer;
 		src.playbackRate.value = 1 / stretch;
 		src.connect(g);
-		src.start(now);
+		src.start(at);
 		lastVoice[name] = now;
 		lastClip[name] = file;
 		line = {
@@ -305,8 +309,8 @@ export function createAudio() {
 			file,
 			src,
 			gain: g,
-			start: now,
-			end: now + buffer.duration * stretch,
+			start: at,
+			end: at + buffer.duration * stretch,
 			priority: v.priority,
 		};
 		return line;
@@ -322,7 +326,10 @@ export function createAudio() {
 			else delete voices[name];
 			loadSamples(voices[name]?.clips ?? []);
 		},
-		/** Say an event's line now (a given clip, or one picked at random), cutting off any line, ignoring the rules. */
+		/**
+		 * Say an event's line now, without its delay (a given clip, or one picked at random), cutting off any line and
+		 * ignoring the rules.
+		 */
 		sayNow(name, file) {
 			const v = voices[name];
 			if (!ctx || muted || ctx.state !== "running" || !v) return null;

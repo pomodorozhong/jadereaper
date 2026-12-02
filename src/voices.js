@@ -57,6 +57,7 @@ export function voicesJson(voices) {
 	const items = Object.entries(voices).map(([name, v]) => {
 		const head = { name, chance: v.chance, priority: v.priority, gain: v.gain };
 		head.cooldown = v.cooldown;
+		if (v.delay) head.delay = v.delay;
 		if (v.weight) head.weight = WEIGHTS[v.weight];
 		const fields = Object.entries(head)
 			.map(([k, x]) => `"${k}": ${JSON.stringify(x)}`)
@@ -83,6 +84,8 @@ function loadHeard() {
 export function createVoicePicker({ box, audio, store, onChange }) {
 	/** The voice entries being tuned, by event name. */
 	const voices = { ...clone(VOICES), ...(store.load().voices ?? {}) };
+	// Voices tuned before "delay" existed.
+	for (const v of Object.values(voices)) v.delay ??= 0;
 	for (const [name, v] of Object.entries(voices)) audio.setVoice(name, v);
 	let current = null;
 	const heard = loadHeard();
@@ -353,6 +356,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 					priority: 1,
 					gain: 0.8,
 					cooldown: 2,
+					delay: 0,
 					weight: 0,
 					clips: [],
 					...NEW_VOICE[current],
@@ -370,6 +374,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		  <label title="A higher priority cuts off a line that is playing; an equal or lower one stays silent">priority <select data-k="priority">${[1, 2, 3, 4, 5].map((p) => `<option ${p === v.priority ? "selected" : ""}>${p}</option>`).join("")}</select></label>
 		  ${slider("gain", 0, 2, 0.05, "gain", "Loudness of the lines")}
 		  ${slider("cooldown", 0, 10, 0.5, "cooldown s", "Shortest time between two lines of this event")}
+		  ${slider("delay", 0, 1, 0.01, "delay s", "How long after the event the line starts, so it lands after the impact sound instead of on top of it. Heard in the scene; the ▶ buttons play at once")}
 		  ${WEIGHTED.includes(current) ? `<label title="Only speak for skills at least this heavy">skills <select data-k="weight">${WEIGHTS.map((w, i) => `<option value="${i}" ${i === v.weight ? "selected" : ""}>${w === "light" ? "all" : `${w}+`}</option>`).join("")}</select></label>` : ""}
 		  <span style="flex:1"></span>
 		  <button type="button" id="vcSay" ${n ? "" : "disabled"} title="Say a random line, as the game would pick it">▶ Random line</button>
