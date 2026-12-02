@@ -52,6 +52,9 @@ impl Game {
         self.arena = Some(b);
         self.enemies.clear();
         self.hazards.clear();
+        self.puddles.clear();
+        self.poison_cool = 0.0;
+        self.poison_tint = 0.0;
         self.shots.clear();
         self.wells.clear();
         self.patches.clear();

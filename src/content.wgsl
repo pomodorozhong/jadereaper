@@ -52,3 +52,8 @@ fn isFlat(part: i32) -> bool {
 fn isTinted(part: i32) -> bool {
   return part == P_CHIP || part == P_SLIP || part == P_PEBBLE || part == P_TUFT;
 }
+
+// Traced images drawn in the part's colour: the drawing's white takes the colour, its ink and the paper margin stay as they are.
+fn isDyed(part: i32) -> bool {
+  return part == P_PLAYER_BODY || part == P_SCYTHE || part == P_BLOT;
+}

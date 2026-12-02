@@ -65,7 +65,8 @@ export const EVENT = {
   "GRAB": 17,
   "STANCE": 18,
   "FINISHER": 19,
-  "REACTION": 20
+  "REACTION": 20,
+  "POISON": 21
 };
 
 /** A rig's 3D pose numbers by name, in the order jr_set_pose numbers them. */
@@ -85,9 +86,9 @@ export const RIGS = [
         "hh": 34,
         "rot": -0.45,
         "color": [
-          0.36,
-          0.66,
-          0.52
+          1,
+          1,
+          1
         ],
         "held": true
       },
@@ -99,9 +100,9 @@ export const RIGS = [
         "hh": 40,
         "rot": 0,
         "color": [
-          0.2,
-          0.42,
-          0.36
+          1,
+          1,
+          1
         ],
         "held": false
       },
@@ -177,9 +178,9 @@ export const RIGS = [
         "hh": 24,
         "rot": 0,
         "color": [
-          0.33,
-          0.31,
-          0.3
+          0.7,
+          0.55,
+          0.84
         ],
         "held": false
       }

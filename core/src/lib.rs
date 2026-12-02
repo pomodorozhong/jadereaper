@@ -26,6 +26,7 @@ pub mod geom;
 pub mod moves;
 pub mod paper;
 pub mod player;
+pub mod poison;
 pub mod reactions;
 pub mod rigs;
 pub mod rooms;

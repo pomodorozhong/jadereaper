@@ -92,6 +92,7 @@ impl Game {
             status: Status::default(),
             hit: crate::anim::Hit::NONE,
             twist: crate::twist::Twist::default(),
+            trail: 0.0,
         });
         if k.boss {
             self.boss = Some(crate::boss::BossState::new(id));
@@ -199,6 +200,8 @@ impl Game {
             // Chills slow everything it does, wind-ups included, so warnings only get longer.
             let dt = dt * pace;
             e.pt += dt;
+            // How far it moves under its own power this step: an ooze leaves poison along it.
+            let mut moved = 0.0;
             match e.phase {
                 Phase::Approach => {
                     e.think -= dt;
@@ -218,6 +221,7 @@ impl Game {
                     };
                     e.x += tx * k.speed * dir * dt;
                     e.y += ty * k.speed * dir * dt;
+                    moved = k.speed * dir.abs() * dt;
                     if tx.abs() > 0.1 && dir != 0.0 {
                         e.face = (tx * dir).signum();
                     }
@@ -289,6 +293,8 @@ impl Game {
                     if m.dash > 0.0 {
                         e.x += e.dx * m.dash * dt / m.active;
                         e.y += e.dy * m.dash * dt / m.active;
+                        // A charging ooze sprays poison along its lunge too.
+                        moved = m.dash * dt / m.active;
                     }
                     let done = e.pt >= m.active;
                     let (struck, ex, ey, warned) = (e.struck, e.x, e.y, m.windup + e.pt);
@@ -319,6 +325,7 @@ impl Game {
                     }
                 }
             }
+            self.ooze_trail(i, moved);
         }
     }
 
@@ -426,6 +433,7 @@ impl Game {
             .filter(|h| h.rehit > 0.0 && dist(h.x, h.y, px, py) < h.r + PLAYER_R + 8.0)
             .map(|h| dir_to(h.x, h.y, px, py))
             .next()
+            .or_else(|| self.puddle_at(px, py).map(|p| dir_to(p.x, p.y, px, py)))
     }
 
     pub(crate) fn add_hazard(&mut self, h: Hazard) {
