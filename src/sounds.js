@@ -2,9 +2,18 @@
 // from the game replayed on a loop with the sound in sync (src/stage.js), and a strip that draws the sound as it
 // plays: the waveform, each layer's envelope and a spectrogram, under one time ruler with a moving playhead. Tuned recipes are kept in this browser with the ?debug values (key "sounds"),
 // so ?debug plays them in the game; "Copy values" gives a "sounds" list to paste into content/game.json.
-import { renderSound, soundLength } from "./audio.js";
+// "+ sample" uploads an audio file to the local server (npm start), which converts it and saves it into
+// assets/sounds/ (decision 0009), and adds a layer that plays it.
+import {
+	loadSamples,
+	renderSound,
+	SAMPLE_RELEASE,
+	sample,
+	soundLength,
+} from "./audio.js";
 import { SOUNDS } from "./content.js";
 import { createStage, SCENES, sceneFor } from "./stage.js";
+import { createVoicePicker, parseVoiceKey, voiceRows } from "./voices.js";
 
 /** Slider ranges per layer field: [min, max, step]. Frequencies use a log slider (see `logField`). */
 const FIELDS = {
@@ -14,7 +23,15 @@ const FIELDS = {
 	f0: [20, 12000, 0],
 	f1: [20, 12000, 0],
 	q: [0.1, 20, 0.1],
+	start: [0, 3, 0.005],
+	rate: [0.25, 4, 0.01],
 	gain: [0, 1, 0.01],
+};
+/** The sliders each kind of layer has, in order. */
+const KIND_FIELDS = {
+	noise: ["delay", "attack", "dur", "f0", "f1", "q", "gain"],
+	tone: ["delay", "attack", "dur", "f0", "f1", "gain"],
+	sample: ["delay", "attack", "dur", "start", "rate", "gain"],
 };
 const LOG_FIELDS = new Set(["f0", "f1"]);
 const LABELS = {
@@ -24,6 +41,8 @@ const LABELS = {
 	f0: "start Hz",
 	f1: "end Hz",
 	q: "filter Q",
+	start: "from s",
+	rate: "rate ×",
 	gain: "gain",
 };
 const LAYER_DEFAULTS = {
@@ -142,6 +161,10 @@ export function addSoundGallery(audio, store, game) {
 		audio.setSound(name, recipes[name]);
 	}
 	const names = Object.keys(recipes);
+	/** The list's rows: every sound, plus a medium+ and heavy+ row for each skill event's voices. */
+	const rows = voiceRows(names);
+	/** The selected row, and its sound (a weight row shows its event's sound). */
+	let row = names[0];
 	let current = names[0];
 	/** The latest render of the current sound, for drawing; null while it renders. */
 	let render = null;
@@ -161,11 +184,18 @@ export function addSoundGallery(audio, store, game) {
 	  font: 12px system-ui, sans-serif; color: ${INK}; }
 	#snd .snd-card { background: #fffdf6ee; border: 1px solid ${FAINT}; border-radius: 6px; padding: 6px 10px; }
 	#snd button { all: unset; cursor: pointer; padding: 1px 7px; border: 1px solid ${FAINT}; border-radius: 4px; background: #fffdf6; }
+	/* The game's buttons draw their paper on ::before, inset over the button. all: unset drops the button's
+	   position, so that paper would stretch over the whole page and, under a disabled (faded) button, take every
+	   click. These buttons are plain, so they have none. */
+	#snd button::before, #snd button::after { content: none; }
 	#snd button:focus-visible { outline: 2px solid #2f6b5a; }
 	#snd button.on { background: #2f6b5a; color: #fffdf6; border-color: #2f6b5a; }
 	#sndList { overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 	#sndList label { display: flex; gap: 4px; align-items: center; padding: 1px 3px; border-radius: 3px; cursor: pointer; }
 	#sndList label.sel { background: #2f6b5a22; font-weight: 600; }
+	/* Not ".sub": the game's style.css has a .sub (a big subtitle). */
+	#sndList label.snd-weight { padding-left: 22px; color: #7a6f5c; }
+	#sndList label.snd-weight.sel { color: ${INK}; }
 	#sndList .tuned::after { content: " •"; color: #b5402a; }
 	#sndMain { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow: auto; }
 	#sndStrip { width: 100%; height: 260px; display: block; }
@@ -176,6 +206,20 @@ export function addSoundGallery(audio, store, game) {
 	#sndLayers output, #sndTop output { font-variant-numeric: tabular-nums; color: ${INK}; opacity: 1; }
 	#sndLayers input[type=range] { width: 100%; min-width: 0; margin: 0; }
 	#sndTop { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+	#sndVoice .vc-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+	#sndVoice .vc-bar input[type=range] { width: 6em; vertical-align: middle; }
+	#sndVoice .vc-dim { color: #7a6f5c; }
+	#sndVoice .vc-picks { display: flex; flex-wrap: wrap; gap: 4px; }
+	#sndVoice .vc-pick { display: inline-flex; gap: 4px; align-items: center; padding: 1px 4px; border: 1px solid ${FAINT}; border-radius: 4px; background: #fffdf6; }
+	#sndVoice .vc-pick.on { border-color: #b5402a; background: #b5402a1a; }
+	#sndVoice .vc-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 3px 10px; max-height: 18em; overflow: auto; margin-top: 4px; }
+	#sndVoice .vc-cand { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; min-width: 0; padding: 1px 0; }
+	#sndVoice .vc-text { display: flex; flex-direction: column; min-width: 0; }
+	#sndVoice .vc-cand .vc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+	#sndVoice .vc-meta { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#sndVoice .vc-cand.heard .vc-title { color: #7a6f5c; }
+	#sndVoice .vc-cand.picked .vc-title { font-weight: 600; color: #2f6b5a; }
+	#sndVoice button[disabled] { opacity: 0.4; cursor: default; }
 	@media (max-width: 640px) { #snd { grid-template-columns: 1fr; grid-template-rows: 8em 1fr; } }`;
 	document.head.append(style);
 
@@ -186,6 +230,7 @@ export function addSoundGallery(audio, store, game) {
 	  <div class="snd-card" id="sndTop"></div>
 	  <div class="snd-card"><div id="sndSceneBar"></div><div id="sndScene"></div></div>
 	  <div class="snd-card"><canvas id="sndStrip"></canvas></div>
+	  <div class="snd-card" id="sndVoice"></div>
 	  <div id="sndLayers"></div>
 	</div>`;
 	document.body.append(root);
@@ -197,6 +242,12 @@ export function addSoundGallery(audio, store, game) {
 	const canvas = root.querySelector("#sndStrip");
 	const sceneBar = root.querySelector("#sndSceneBar");
 	const sceneBox = root.querySelector("#sndScene");
+	const voice = createVoicePicker({
+		box: root.querySelector("#sndVoice"),
+		audio,
+		store,
+		onChange: () => markTuned(),
+	});
 
 	const save = () => {
 		const tuned = Object.fromEntries(
@@ -216,20 +267,24 @@ export function addSoundGallery(audio, store, game) {
 	};
 
 	const markTuned = () => {
-		for (const el of list.querySelectorAll("[data-name]"))
+		for (const el of list.querySelectorAll("[data-name]")) {
+			const r = el.dataset.name;
 			el.classList.toggle(
 				"tuned",
-				!same(recipes[el.dataset.name], SOUNDS[el.dataset.name]),
+				(r in recipes && !same(recipes[r], SOUNDS[r])) || voice.isTuned(r),
 			);
+		}
 	};
 
 	function buildList() {
 		list.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>Sounds</b></div>
-		${names
-			.map(
-				(n) =>
-					`<label data-name="${n}"><input type="checkbox" data-check="${n}" title="Pick for “Play picked together”"><span>${n.replace("_", " ")}</span></label>`,
-			)
+		${rows
+			.map((r) => {
+				const { event, weight } = parseVoiceKey(r);
+				return weight
+					? `<label data-name="${r}" class="snd-weight" title="The ${event} sound, with its own voice lines for ${r.split(" ")[1]} skills"><span>${r.split(" ")[1]}</span></label>`
+					: `<label data-name="${r}"><input type="checkbox" data-check="${r}" title="Pick for “Play picked together”"><span>${r.replace("_", " ")}</span></label>`;
+			})
 			.join("")}`;
 		for (const el of list.querySelectorAll("label[data-name]"))
 			el.addEventListener("click", (e) => {
@@ -246,14 +301,17 @@ export function addSoundGallery(audio, store, game) {
 		markTuned();
 	}
 
-	function select(name) {
-		current = name;
+	/** Select a row: its sound in the top bar, layers and scene, and its voice in the voice card. */
+	function select(r) {
+		row = r;
+		current = parseVoiceKey(r).event;
 		for (const el of list.querySelectorAll("label[data-name]"))
-			el.classList.toggle("sel", el.dataset.name === name);
+			el.classList.toggle("sel", el.dataset.name === r);
 		burstNote = "";
 		buildTop();
 		buildLayers();
 		buildScene();
+		voice.show(r);
 		refresh();
 	}
 
@@ -266,7 +324,13 @@ export function addSoundGallery(audio, store, game) {
 		game.showEvent(name, x, y, value);
 		if (!name || (name !== current && !view.others)) return;
 		const stretch = 1 / view.speed;
-		const t = audio.play(name, { stretch });
+		// On a weight row, the scene's skill counts as that heavy, so its voice can be heard here.
+		const weight = name === current ? parseVoiceKey(row).weight : 0;
+		const t = audio.play(name, {
+			stretch,
+			value: Math.max(value, weight),
+			speakAlways: voice.always && name === current,
+		});
 		if (t !== null && name === current) playStart = { t, name, stretch };
 	}
 
@@ -364,8 +428,8 @@ export function addSoundGallery(audio, store, game) {
 		${r.pitch ? `<span title="Each play steps through these frequency multipliers">pitch steps: ${r.pitch.join(", ")}</span>` : ""}
 		<span style="flex:1"></span>
 		<button type="button" id="sndReset" title="Back to the recipe in content/game.json">Reset sound</button>
-		<button type="button" id="sndResetAll" title="Every sound back to content/game.json, and forget the tuned sounds saved in this browser">Reset all</button>
-		<button type="button" id="sndCopy" title="Copy the whole sounds list, to paste over the one in content/game.json">Copy values</button>
+		<button type="button" id="sndResetAll" title="Every sound and voice back to content/game.json, and forget the tuned ones saved in this browser">Reset all</button>
+		<button type="button" id="sndCopy" title="Copy the whole sounds and voices lists, to paste over the two in content/game.json">Copy values</button>
 		<button type="button" id="sndGame" title="Play the game with the tuned sounds (?debug)">Play the game</button>
 		<div style="flex-basis:100%;color:#7a6f5c">${burstNote || "Space plays, up and down pick a sound. Tune by ear in a normal browser: a background or throttled tab plays sound late."}</div>`;
 		top.querySelector("#sndPlay").onclick = play;
@@ -380,7 +444,7 @@ export function addSoundGallery(audio, store, game) {
 		top.querySelector("#sndReset").onclick = () => {
 			recipes[current] = clone(SOUNDS[current]);
 			changed(false);
-			select(current);
+			select(row);
 		};
 		top.querySelector("#sndResetAll").onclick = () => {
 			for (const n of names) {
@@ -390,11 +454,12 @@ export function addSoundGallery(audio, store, game) {
 			const rest = store.load();
 			delete rest.sounds;
 			store.save(rest);
+			voice.resetAll();
 			markTuned();
-			select(current);
+			select(row);
 		};
 		top.querySelector("#sndCopy").onclick = () => {
-			const text = soundsJson(recipes);
+			const text = `${soundsJson(recipes)},\n${voice.json()}`;
 			const note = (msg) => {
 				burstNote = msg;
 				buildTop();
@@ -402,7 +467,7 @@ export function addSoundGallery(audio, store, game) {
 			(navigator.clipboard?.writeText(text) ?? Promise.reject())
 				.then(() =>
 					note(
-						'Copied the "sounds" list: paste it over the one at the end of content/game.json, then run ./build.sh.',
+						'Copied the "sounds" and "voices" lists: paste them over the two at the end of content/game.json, then run ./build.sh.',
 					),
 				)
 				.catch(() => {
@@ -424,19 +489,29 @@ export function addSoundGallery(audio, store, game) {
 			const card = document.createElement("div");
 			card.className = "snd-card";
 			card.style.borderLeft = `4px solid ${LAYER_COLORS[i % LAYER_COLORS.length]}`;
+			const buf = l.kind === "sample" ? sample(l.file) : null;
 			const choice =
 				l.kind === "noise"
 					? `filter <select data-pick="filter">${["bandpass", "lowpass", "highpass"].map((v) => `<option ${v === l.filter ? "selected" : ""}>${v}</option>`).join("")}</select>`
-					: `wave <select data-pick="wave">${["sine", "triangle", "sawtooth", "square"].map((v) => `<option ${v === l.wave ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-			const fields = Object.keys(FIELDS).filter(
-				(k) => k !== "q" || l.kind === "noise",
-			);
+					: l.kind === "tone"
+						? `wave <select data-pick="wave">${["sine", "triangle", "sawtooth", "square"].map((v) => `<option ${v === l.wave ? "selected" : ""}>${v}</option>`).join("")}</select>`
+						: `<span title="assets/sounds/${l.file}">${l.file}${buf ? ` (${buf.duration.toFixed(2)} s)` : " (not loaded)"}</span>`;
+			const fields = KIND_FIELDS[l.kind];
+			// A sample's length and start slide over the whole file.
+			const range = (k) =>
+				buf && (k === "dur" || k === "start")
+					? [
+							FIELDS[k][0],
+							Math.max(FIELDS[k][1], round(buf.duration)),
+							FIELDS[k][2],
+						]
+					: FIELDS[k];
 			card.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
 			  <b>${i + 1}. ${l.kind}</b> ${choice}<span style="flex:1"></span>
 			  <button type="button" data-remove ${r.layers.length > 1 ? "" : "disabled"} title="Remove this layer">✕</button></div>
 			  ${fields
 					.map((k) => {
-						const [min, max, step] = FIELDS[k];
+						const [min, max, step] = range(k);
 						const v = LOG_FIELDS.has(k)
 							? logField.toSlider(l[k], FIELDS[k])
 							: l[k];
@@ -457,10 +532,12 @@ export function addSoundGallery(audio, store, game) {
 					changed();
 				};
 			}
-			card.querySelector("[data-pick]").onchange = (e) => {
-				l[e.target.dataset.pick] = e.target.value;
-				changed();
-			};
+			const pick = card.querySelector("[data-pick]");
+			if (pick)
+				pick.onchange = (e) => {
+					l[e.target.dataset.pick] = e.target.value;
+					changed();
+				};
 			card.querySelector("[data-remove]").onclick = () => {
 				r.layers.splice(i, 1);
 				changed();
@@ -471,15 +548,117 @@ export function addSoundGallery(audio, store, game) {
 		const add = document.createElement("div");
 		add.className = "snd-card";
 		add.style.cssText = "display:flex;gap:6px;align-items:center";
-		add.innerHTML = `Add a layer: <button type="button" data-add="noise">+ noise</button><button type="button" data-add="tone">+ tone</button>`;
+		add.style.flexWrap = "wrap";
+		add.innerHTML = `Add a layer: <button type="button" data-add="noise">+ noise</button><button type="button" data-add="tone">+ tone</button>
+		<span style="border-left:1px solid ${FAINT};align-self:stretch"></span>
+		<button type="button" id="sndSample" title="Upload an audio file (or drop one on this page): the local server converts it to mono MP3 and saves it into assets/sounds/">+ sample</button>
+		<label title="Your own recording, or a CC0 sound (decision 0009)">license <select id="sndLicense">${["own", "CC0"].map((v) => `<option ${v === upload.license ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+		<input id="sndSource" placeholder="${upload.license === "own" ? "what it is (optional)" : "link to the CC0 sound"}" value="${upload.source.replace(/"/g, "&quot;")}" style="flex:1;min-width:10em">
+		<input type="file" id="sndFile" accept="audio/*" hidden>
+		<div style="flex-basis:100%;color:${upload.error ? "#b5402a" : "#7a6f5c"}">${upload.note}</div>`;
 		for (const b of add.querySelectorAll("[data-add]"))
 			b.onclick = () => {
 				r.layers.push(clone(LAYER_DEFAULTS[b.dataset.add]));
 				changed();
 				buildLayers();
 			};
+		const fileInput = add.querySelector("#sndFile");
+		add.querySelector("#sndSample").onclick = () => fileInput.click();
+		fileInput.onchange = () => {
+			if (fileInput.files[0]) uploadSample(fileInput.files[0]);
+		};
+		add.querySelector("#sndLicense").onchange = (e) => {
+			upload.license = e.target.value;
+			buildLayers();
+		};
+		add.querySelector("#sndSource").oninput = (e) => {
+			upload.source = e.target.value;
+		};
 		layersBox.append(add);
 	}
+
+	/** The upload form's state, kept across rebuilds. */
+	const upload = {
+		license: "own",
+		source: "",
+		note: "Drop an audio file on this page, or press + sample. Uploading needs npm start and ffmpeg.",
+		error: false,
+	};
+	const uploadNote = (note, error = false) => {
+		upload.note = note;
+		upload.error = error;
+		buildLayers();
+	};
+
+	/** Send a file to the local server, then add a layer that plays the saved file from its start. */
+	async function uploadSample(file) {
+		const name = current;
+		uploadNote(`Uploading and converting ${file.name}…`);
+		let res;
+		let body;
+		try {
+			const q = new URLSearchParams({
+				name: file.name,
+				license: upload.license,
+				source: upload.source,
+			});
+			res = await fetch(`api/sounds?${q}`, { method: "POST", body: file });
+			body = await res.json().catch(() => ({}));
+		} catch (err) {
+			uploadNote(`Upload failed: ${err.message}`, true);
+			return;
+		}
+		if (!res.ok) {
+			uploadNote(
+				body.error ??
+					"Uploading needs the local server: run npm start and open this page from it.",
+				true,
+			);
+			return;
+		}
+		await loadSamples([body.file]);
+		const buf = sample(body.file);
+		if (!buf) {
+			uploadNote(
+				`Saved ${body.file}, but the browser could not decode it.`,
+				true,
+			);
+			return;
+		}
+		recipes[name].layers.push({
+			kind: "sample",
+			file: body.file,
+			delay: 0,
+			attack: 0,
+			dur: round(buf.duration),
+			start: 0,
+			rate: 1,
+			gain: 0.5,
+		});
+		upload.source = "";
+		upload.note = `Saved assets/sounds/${body.file} (${Math.ceil(body.bytes / 1024)} KB, ${buf.duration.toFixed(2)} s) and listed it in SOURCES.md. Commit both with the copied values.`;
+		upload.error = false;
+		if (name === current) {
+			changed();
+			buildLayers();
+		} else {
+			audio.setSound(name, recipes[name]);
+			save();
+			markTuned();
+		}
+	}
+
+	// Dropping an audio file anywhere on the page uploads it as a sample for the selected sound.
+	root.addEventListener("dragover", (e) => {
+		if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file"))
+			e.preventDefault();
+	});
+	root.addEventListener("drop", (e) => {
+		const file = e.dataTransfer?.files?.[0];
+		if (!file) return;
+		e.preventDefault();
+		uploadSample(file);
+	});
 
 	// Rendering is async and sliders fire fast, so only the newest render is kept.
 	let renderId = 0;
@@ -651,6 +830,13 @@ export function addSoundGallery(audio, store, game) {
 				if (l.attack > 0 && t < t0 + l.attack)
 					return 0.0001 * (peakG / 0.0001) ** ((t - t0) / l.attack);
 				const a = t0 + l.attack;
+				if (l.kind === "sample") {
+					// Held, then a short fade (scheduleSound's release).
+					const release = Math.min(SAMPLE_RELEASE, (l.dur - l.attack) / 2);
+					return t < t1 - release
+						? peakG
+						: (peakG * (t1 - t)) / Math.max(1e-6, release);
+				}
 				return peakG * (0.001 / peakG) ** ((t - a) / Math.max(1e-6, t1 - a));
 			};
 			g.beginPath();
@@ -669,13 +855,19 @@ export function addSoundGallery(audio, store, game) {
 			g.strokeStyle = color;
 			g.stroke();
 			g.fillStyle = INK;
-			const label =
+			const hz =
 				l.f0 === l.f1
 					? `${Math.round(l.f0)} Hz`
 					: `${Math.round(l.f0)}→${Math.round(l.f1)} Hz`;
+			const label =
+				l.kind === "sample"
+					? `${l.file} from ${l.start} s${l.rate === 1 ? "" : ` ×${l.rate}`}`
+					: `${l.kind === "noise" ? l.filter : l.wave} ${hz}`;
 			g.fillText(
-				`${l.kind === "noise" ? l.filter : l.wave} ${label}`,
-				Math.min(x(t1) + 4, left + plotW - 120),
+				label,
+				l.kind === "sample"
+					? x(t0) + 4
+					: Math.min(x(t1) + 4, left + plotW - 120),
 				y + laneH / 2,
 			);
 		});
@@ -744,11 +936,11 @@ export function addSoundGallery(audio, store, game) {
 				)
 			)
 				return;
-			const i = names.indexOf(current);
+			const i = rows.indexOf(row);
 			if (e.code === "Space") play();
 			else if (e.code === "ArrowDown")
-				select(names[Math.min(names.length - 1, i + 1)]);
-			else if (e.code === "ArrowUp") select(names[Math.max(0, i - 1)]);
+				select(rows[Math.min(rows.length - 1, i + 1)]);
+			else if (e.code === "ArrowUp") select(rows[Math.max(0, i - 1)]);
 			else return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
@@ -773,6 +965,7 @@ export function addSoundGallery(audio, store, game) {
 		placeCanvas();
 		if (!view.paused) stage.step(dt * view.speed);
 		draw();
+		voice.tick();
 		return true;
 	};
 }

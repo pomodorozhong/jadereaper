@@ -397,6 +397,8 @@ async function boot() {
 		// Sounds tuned in ?sounds play in the game here; the plain game always uses content/game.json.
 		for (const [name, recipe] of Object.entries(loadDebugValues().sounds ?? {}))
 			audio.setSound(name, recipe);
+		for (const [name, voice] of Object.entries(loadDebugValues().voices ?? {}))
+			audio.setVoice(name, voice);
 	}
 	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.
 	const sounds = params.has("sounds")
@@ -714,7 +716,8 @@ async function boot() {
 					count * 4,
 				);
 				for (let i = 0; i < count; i++) {
-					audio.play(ev[i * 4]);
+					// A skill event's value is the skill's weight, which a voice line can require.
+					audio.play(ev[i * 4], { value: ev[i * 4 + 3] });
 					floatEvent(ev[i * 4], ev[i * 4 + 1], ev[i * 4 + 2], ev[i * 4 + 3]);
 				}
 			}

@@ -535,7 +535,7 @@ impl Game {
                         [c[0], c[1], c[2], 0.9],
                     )
                 });
-                self.event(EV_SLASH, px, py, 0.0);
+                self.event(EV_SLASH, px, py, f32::from(d.weight));
             }
             SkillKind::Melee => {
                 // A crescent cut from paper, tipped back towards the ground, sweeping round as it grows.
@@ -560,7 +560,7 @@ impl Game {
                         [c[0], c[1], c[2], 1.0],
                     )
                 });
-                self.event(EV_SLASH, px, py, 0.0);
+                self.event(EV_SLASH, px, py, f32::from(d.weight));
             }
             SkillKind::Leap => {
                 // White paper shreds burst up from the landing, and the ground is torn and cracked.
@@ -568,7 +568,7 @@ impl Game {
                 self.shred_burst(px, py, z, crate::paper::PUPPET, n, size);
                 self.ground_marks(px, py, area.reach(), 1.0);
                 self.shake = self.shake.max(0.6);
-                self.event(EV_PULSE, px, py, 0.0);
+                self.event(EV_PULSE, px, py, f32::from(d.weight));
             }
             SkillKind::Orbit => {
                 self.orbit = Some(crate::game::Orbit {
@@ -577,7 +577,7 @@ impl Game {
                     spin: 0.0,
                     hits: Vec::with_capacity(16),
                 });
-                self.event(EV_SHOOT, px, py, 0.0);
+                self.event(EV_SHOOT, px, py, f32::from(d.weight));
             }
             SkillKind::Nova => {
                 // A ring of paper talismans blown outward.
@@ -596,7 +596,7 @@ impl Game {
                         ..crate::paper::Burst::of(P_TALISMAN, [c[0], c[1], c[2], 1.0], 14)
                     },
                 );
-                self.event(EV_PULSE, px, py, 0.0);
+                self.event(EV_PULSE, px, py, f32::from(d.weight));
             }
             SkillKind::Shot => {
                 if self.shots.len() < crate::game::MAX_SHOTS {
@@ -617,7 +617,7 @@ impl Game {
                         element,
                     });
                 }
-                self.event(EV_SHOOT, px, py, 0.0);
+                self.event(EV_SHOOT, px, py, f32::from(d.weight));
             }
         }
     }

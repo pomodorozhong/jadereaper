@@ -2258,3 +2258,6 @@ export const SOUNDS = {
     ]
   }
 };
+
+/** Voice lines by key (decision 0010): the event, plus " medium+" or " heavy+" for a heavier skill's entry. Played by src/audio.js; `weight` is a number, as skill events send it. */
+export const VOICES = {};
