@@ -144,11 +144,29 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 	const usedFiles = () =>
 		new Set(Object.values(voices).flatMap((v) => v.clips));
 
+	/**
+	 * Show which candidate is playing and which were heard, in place: rebuilding the card would reset the
+	 * candidate list's scroll. A clip heard just now stays shown with "hide heard" until the next rebuild.
+	 */
+	function markListening() {
+		for (const b of box.querySelectorAll("[data-listen]")) {
+			const on = b.dataset.listen === listening;
+			b.classList.toggle("on", on);
+			b.textContent = on ? "■" : "▶";
+			b.closest(".vc-cand")?.classList.toggle(
+				"heard",
+				heard.has(b.dataset.listen),
+			);
+		}
+		const count = box.querySelector(".vc-heard");
+		if (count && heardOf) count.textContent = heardText(heardOf);
+	}
+
 	function play(audioPath) {
 		listen.pause();
 		if (listening === audioPath) {
 			listening = null;
-			build();
+			markListening();
 			return;
 		}
 		listening = audioPath;
@@ -156,14 +174,23 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		listen.play().catch(() => {});
 		listen.onended = () => {
 			listening = null;
-			build();
+			markListening();
 		};
 		heard.add(audioPath);
 		try {
 			localStorage.setItem(HEARD_KEY, JSON.stringify([...heard]));
 		} catch {}
-		build();
+		markListening();
 	}
+
+	/** The use case whose "heard" count the card shows. */
+	let heardOf = null;
+	const heardText = (useCase) => {
+		const clips = gallery.clips.filter((c) =>
+			[].concat(c["use-case"] ?? []).includes(useCase),
+		);
+		return `heard ${clips.filter((c) => heard.has(c.audio)).length} of ${clips.length}`;
+	};
 
 	async function add(clip) {
 		const v = voices[current];
@@ -265,7 +292,6 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		let list = gallery.clips.filter((c) =>
 			[].concat(c["use-case"] ?? []).includes(useCase),
 		);
-		const total = list.length;
 		if (view.batch !== "all")
 			list = list.filter((c) => (c.batch ?? c.wave) === view.batch);
 		if (view.hideHeard) list = list.filter((c) => !heard.has(c.audio));
@@ -275,10 +301,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 				: String(b.batch).localeCompare(String(a.batch)) ||
 					a.title.localeCompare(b.title),
 		);
-		const heardCount = gallery.clips.filter(
-			(c) =>
-				[].concat(c["use-case"] ?? []).includes(useCase) && heard.has(c.audio),
-		).length;
+		heardOf = useCase;
 		const full = v.clips.length >= PICKS.max;
 		return `<div class="vc-bar" style="margin-top:8px">
 		  <b>Candidates</b>
@@ -286,7 +309,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		  <label>batch <select data-v="batch"><option value="all">all</option>${batches.map((b) => `<option ${b === view.batch ? "selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
 		  <label>sort <select data-v="sort"><option value="short" ${view.sort === "short" ? "selected" : ""}>shortest first</option><option value="batch" ${view.sort === "batch" ? "selected" : ""}>newest batch first</option></select></label>
 		  <label><input type="checkbox" data-v="hideHeard" ${view.hideHeard ? "checked" : ""}> hide heard</label>
-		  <span class="vc-dim">heard ${heardCount} of ${total}</span>
+		  <span class="vc-dim vc-heard">${heardText(useCase)}</span>
 		</div>
 		<div class="vc-dim" style="margin:4px 0">Keep the clearest: a mix of words and moods; short lines (under about 2 s) cut in better; skip any with another game's music or sounds behind the voice.</div>
 		<div class="vc-cands">${list
@@ -303,7 +326,19 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 			.join("")}</div>`;
 	}
 
+	/** Rebuild the card, keeping the candidate list's scroll when it shows the same clips. */
 	function build() {
+		const old = box.querySelector(".vc-cands");
+		const scroll = old?.scrollTop ?? 0;
+		const key = `${current} ${view.useCase} ${view.batch} ${view.sort} ${view.hideHeard}`;
+		render();
+		const list = box.querySelector(".vc-cands");
+		if (list && old && key === listKey) list.scrollTop = scroll;
+		listKey = key;
+	}
+	let listKey = null;
+
+	function render() {
 		if (!current) return;
 		const v = voices[current];
 		const useCase = VOICE_USE_CASE[current];
