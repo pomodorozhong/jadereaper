@@ -1,8 +1,8 @@
 // Sound effects. Each sound is a few layers played together: filtered noise (paper and ink), plucked tones (jade),
 // or a sample, a short audio file from assets/sounds/ (decision 0009). The recipes are the "sounds" list in
 // content/game.json (generated into SOUNDS in src/content.js); ?sounds tunes them, and ?debug plays the tuned ones
-// in the game.
-import { EVENT, SOUNDS } from "./content.js";
+// in the game. On top of them, voice lines (the "voices" list, VOICES, decision 0010) speak some of the time.
+import { EVENT, SOUNDS, VOICES } from "./content.js";
 
 /** Where sample layers' files live, relative to the page. */
 export const SAMPLE_DIR = "assets/sounds/";
@@ -135,6 +135,29 @@ export function scheduleSound(ctx, dest, noise, recipe, t0, mul = 1) {
 	}
 }
 
+/** After a voice line ends, seconds before another may start, unless it has a higher priority. */
+export const VOICE_REST = 0.4;
+/** How fast a line that is cut off fades out, in seconds. */
+const VOICE_CUT = 0.04;
+
+/** A clip from `clips` that is loaded, at random, not `last` unless it is the only one. Null when none is loaded. */
+export function pickClip(clips, last, random = Math.random) {
+	const ready = clips.filter((c) => samples.has(c));
+	const pool = ready.length > 1 ? ready.filter((c) => c !== last) : ready;
+	return pool.length ? pool[Math.floor(random() * pool.length)] : null;
+}
+
+/**
+ * Whether a voice line may start now, given the line playing or last played (`line`: its end time and priority),
+ * at audio time `now`. Returns "cut" when it should cut the playing line off.
+ */
+export function voiceTurn(line, priority, now) {
+	if (!line) return "speak";
+	if (now < line.end) return priority > line.priority ? "cut" : null;
+	if (now < line.end + VOICE_REST && priority <= line.priority) return null;
+	return "speak";
+}
+
 /** The master gain at full volume: what a sound is multiplied by before it reaches the speakers. */
 export const MASTER = 0.5;
 
@@ -184,8 +207,17 @@ export function createAudio() {
 	const sounds = { ...SOUNDS };
 	const lastPlayed = {};
 	const step = {};
-	// Fetch the sample files now, so they are decoded before the first play.
-	const ready = loadSamples(Object.values(sounds).flatMap(sampleFiles));
+	/** The voice lines in use, by event name: the defaults, or tuned ones from ?sounds. */
+	const voices = { ...VOICES };
+	const lastVoice = {};
+	const lastClip = {};
+	/** The line playing or last played: { name, file, src, gain, start, end, priority }. */
+	let line = null;
+	// Fetch the sample and voice files now, so they are decoded before the first play.
+	const ready = loadSamples([
+		...Object.values(sounds).flatMap(sampleFiles),
+		...Object.values(voices).flatMap((v) => v.clips),
+	]);
 
 	/** Browsers only allow audio after a user gesture, so this is called from one. Resolves once audio runs. */
 	function unlock() {
@@ -210,8 +242,10 @@ export function createAudio() {
 	 * no sound by that name, audio not unlocked or muted, or the same sound played less than its `gap` ago.
 	 * `stretch` above 1 plays it slower (every time in it longer) at the same pitch, for a slowed-down scene.
 	 */
-	function play(id, { stretch = 1 } = {}) {
+	function play(id, { stretch = 1, value = 0, speakAlways = false } = {}) {
 		const name = typeof id === "number" ? EVENT_NAMES[id] : id;
+		if (ctx && !muted && ctx.state === "running")
+			speak(name, { stretch, value, always: speakAlways });
 		const recipe =
 			stretch === 1 ? sounds[name] : stretched(sounds[name], stretch);
 		if (!ctx || muted || ctx.state !== "running" || !recipe) return null;
@@ -228,9 +262,77 @@ export function createAudio() {
 		return now;
 	}
 
+	/**
+	 * Maybe say a voice line for event `name`: on its chance (always with `always`), when the skill's weight
+	 * (`value`) is enough, its cooldown has passed, and the voice is free (decision 0010). Returns the line, or null.
+	 */
+	function speak(name, { stretch = 1, value = 0, always = false } = {}) {
+		const v = voices[name];
+		if (!v?.clips.length) return null;
+		const now = ctx.currentTime;
+		if (v.weight > 0 && value < v.weight) return null;
+		if (!always && now - (lastVoice[name] ?? -Infinity) < v.cooldown * stretch)
+			return null;
+		if (!always && Math.random() >= v.chance) return null;
+		const turn = voiceTurn(line, v.priority, now);
+		if (!turn) return null;
+		const file = pickClip(v.clips, lastClip[name]);
+		if (!file) return null;
+		return startLine(name, v, file, turn === "cut", stretch);
+	}
+
+	/** Start a voice line now, first fading out the playing one when `cut`. */
+	function startLine(name, v, file, cut, stretch = 1) {
+		const now = ctx.currentTime;
+		if (cut && line && now < line.end) {
+			line.gain.gain.setValueAtTime(line.gain.gain.value, now);
+			line.gain.gain.linearRampToValueAtTime(0, now + VOICE_CUT);
+			line.src.stop(now + VOICE_CUT + 0.01);
+		}
+		const buffer = samples.get(file);
+		const g = ctx.createGain();
+		g.gain.value = v.gain;
+		g.connect(master);
+		const src = ctx.createBufferSource();
+		src.buffer = buffer;
+		src.playbackRate.value = 1 / stretch;
+		src.connect(g);
+		src.start(now);
+		lastVoice[name] = now;
+		lastClip[name] = file;
+		line = {
+			name,
+			file,
+			src,
+			gain: g,
+			start: now,
+			end: now + buffer.duration * stretch,
+			priority: v.priority,
+		};
+		return line;
+	}
+
 	return {
 		unlock,
 		play,
+		/** Use a tuned voice for an event, or go back to the default with null. Starts loading its clips. */
+		setVoice(name, voice) {
+			if (voice) voices[name] = voice;
+			else if (VOICES[name]) voices[name] = VOICES[name];
+			else delete voices[name];
+			loadSamples(voices[name]?.clips ?? []);
+		},
+		/** Say an event's line now (a given clip, or one picked at random), cutting off any line, ignoring the rules. */
+		sayNow(name, file) {
+			const v = voices[name];
+			if (!ctx || muted || ctx.state !== "running" || !v) return null;
+			const f = file ?? pickClip(v.clips, lastClip[name]);
+			return f && samples.has(f) ? startLine(name, v, f, true) : null;
+		},
+		/** The voice line playing or last played, or null. */
+		get line() {
+			return line;
+		},
 		/** Use a tuned recipe for a sound, or go back to the default with null. Starts loading its sample files. */
 		setSound(name, recipe) {
 			if (recipe) sounds[name] = recipe;

@@ -8,6 +8,7 @@ import {
 	generate,
 	parseSoundSources,
 	SOUND_LIMITS,
+	unusedSoundFiles,
 	validate,
 } from "./content.mjs";
 
@@ -101,9 +102,7 @@ test("every event and menu sound has a recipe, generated with every layer field 
 	for (const e of [...real.events, "ui", "confirm"])
 		assert.ok(names.includes(e), `no sound for "${e}"`);
 	const js = generate(real).js;
-	const sounds = JSON.parse(
-		js.slice(js.indexOf("export const SOUNDS = ") + 22).replace(/;\s*$/, ""),
-	);
+	const sounds = JSON.parse(js.match(/export const SOUNDS = ([\s\S]*?);\n/)[1]);
 	for (const [name, s] of Object.entries(sounds)) {
 		assert.ok(s.gap >= 0, name);
 		for (const l of s.layers) {
@@ -281,4 +280,86 @@ test("sound files: missing, unlisted, wrong license, too big, wrong type", () =>
 			p.includes("over the 2 MB limit"),
 		),
 	);
+});
+
+test("rejects bad voices", () => {
+	const c = copy();
+	const clips = (n) => Array.from({ length: n }, (_, i) => `voice-${i}.mp3`);
+	c.voices = [
+		{ name: "hurt", chance: 1.5, clips: clips(5) },
+		{ name: "death", chance: 1, priority: 0, clips: clips(11) },
+		{
+			name: "win",
+			chance: 1,
+			weight: "heavy",
+			clips: ["voice-a.mp3", "voice-a.mp3"],
+		},
+		{ name: "slash", chance: 0.2, weight: "huge", clips: ["Shout.wav"] },
+		{ name: "no_such_event", chance: 1, clips: [] },
+		{ name: "clear", chance: 1, line: 1 },
+		{ name: "hurt", chance: 1, clips: [] },
+	];
+	const problems = validate(c);
+	for (const want of [
+		'"chance" should be a number from 0 to 1',
+		'"priority" should be a whole number',
+		"has 11 clips; keep the best 10 at most",
+		'"weight" only works on slash, shoot, pulse',
+		'clip "voice-a.mp3" is listed twice',
+		'"weight" should be one of',
+		'clip "Shout.wav" should be a .mp3 name',
+		'got "no_such_event"',
+		'unknown field "line"',
+		'needs a "clips" list',
+		'duplicate name "hurt"',
+	])
+		assert.ok(
+			problems.some((p) => p.includes(want)),
+			`expected a problem with ${want}; got:\n${problems.join("\n")}`,
+		);
+});
+
+test("voices are generated with defaults and the weight as a number", () => {
+	const c = copy();
+	c.voices = [
+		{ name: "slash", chance: 0.25, weight: "heavy", clips: ["voice-a.mp3"] },
+	];
+	assert.deepEqual(validate(c), []);
+	const js = generate(c).js;
+	const voices = JSON.parse(js.match(/export const VOICES = ([\s\S]*?);\n/)[1]);
+	assert.deepEqual(voices, {
+		slash: {
+			chance: 0.25,
+			priority: 1,
+			gain: 0.8,
+			cooldown: 2,
+			weight: 2,
+			clips: ["voice-a.mp3"],
+		},
+	});
+});
+
+test("sound files: a voice's missing clip, and files nothing uses", () => {
+	const c = copy();
+	c.voices = [
+		{ name: "hurt", chance: 1, clips: ["voice-a.mp3", "voice-gone.mp3"] },
+	];
+	c.sounds[0].layers.push({
+		kind: "sample",
+		file: "rip.mp3",
+		dur: 0.2,
+		gain: 0.5,
+	});
+	const files = new Map([
+		["voice-a.mp3", 10],
+		["rip.mp3", 10],
+		["voice-old.mp3", 10],
+	]);
+	const rows = [...files.keys()].map((f) => `| ${f} | own | x |`).join("\n");
+	assert.ok(
+		checkSoundFiles(c, files, rows).some((p) =>
+			p.includes('voices: "hurt": assets/sounds/voice-gone.mp3 does not exist'),
+		),
+	);
+	assert.deepEqual(unusedSoundFiles(c, files), ["voice-old.mp3"]);
 });

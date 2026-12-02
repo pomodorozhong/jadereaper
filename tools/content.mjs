@@ -9,8 +9,9 @@
 //     node tools/content.mjs --check   fail if they are out of date with content/game.json
 //
 // It rejects duplicate names or ids, references to names that are not defined, unknown fields and missing ones.
-// It also checks the sound files in assets/sounds/ (decision 0009): every file a sample layer names is there, each
-// is listed in assets/sounds/SOURCES.md as "own" or "CC0", and none is over the size limits.
+// It also checks the sound files in assets/sounds/ (decision 0009): every file a sample layer or a voice names is
+// there, each is listed in assets/sounds/SOURCES.md as "own" or "CC0", and none is over the size limits. With
+// --check, a file that nothing uses is a problem too; otherwise it is a warning, since picking voices leaves some.
 // Each table's fields and their types are in TABLES below; add a field there before using it in game.json.
 
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -113,6 +114,101 @@ const LAYER_CHOICES = {
 	filter: ["bandpass", "lowpass", "highpass"],
 	wave: ["sine", "triangle", "sawtooth", "square"],
 };
+
+/**
+ * Voice lines (the "voices" list, decision 0010): named after an event, each speaks with a `chance` on that event,
+ * picking one of its `clips` (files in assets/sounds/) at random. One voice speaks at a time: a higher `priority`
+ * cuts the playing line off, a lower or equal one stays silent. `cooldown` is the shortest time between two lines
+ * of this entry. `weight`, for skill events, speaks only for skills at least that heavy.
+ */
+const VOICE_FIELDS = {
+	name: null,
+	chance: null,
+	priority: 1,
+	gain: 0.8,
+	cooldown: 2,
+	weight: "light",
+	clips: null,
+};
+export const VOICE_CLIPS = { min: 5, max: 10 };
+/** Events whose value is the weight of the skill that fired them. */
+export const WEIGHTED_EVENTS = ["slash", "shoot", "pulse"];
+
+function validateVoices(voices, events, problems) {
+	if (voices === undefined) return;
+	if (!Array.isArray(voices)) {
+		problems.push('"voices" should be a list');
+		return;
+	}
+	const allowed = new Set([...events, ...UI_SOUNDS]);
+	const seen = new Set();
+	for (const [i, v] of voices.entries()) {
+		const where = `voices: "${v?.name ?? i}"`;
+		if (!allowed.has(v?.name)) {
+			problems.push(
+				`voices[${i}]: name should be an event or one of ${UI_SOUNDS.join(", ")}, got ${JSON.stringify(v?.name)}`,
+			);
+			continue;
+		}
+		if (seen.has(v.name)) problems.push(`voices: duplicate name "${v.name}"`);
+		seen.add(v.name);
+		for (const k of Object.keys(v))
+			if (!(k in VOICE_FIELDS))
+				problems.push(`${where} has unknown field "${k}"`);
+		if (!(isNum(v.chance) && v.chance >= 0 && v.chance <= 1))
+			problems.push(`${where}: "chance" should be a number from 0 to 1`);
+		if (
+			v.priority !== undefined &&
+			!(Number.isInteger(v.priority) && v.priority >= 1 && v.priority <= 9)
+		)
+			problems.push(
+				`${where}: "priority" should be a whole number from 1 to 9`,
+			);
+		if (v.gain !== undefined && !(isNum(v.gain) && v.gain >= 0 && v.gain <= 2))
+			problems.push(`${where}: "gain" should be a number from 0 to 2`);
+		if (v.cooldown !== undefined && !(isNum(v.cooldown) && v.cooldown >= 0))
+			problems.push(
+				`${where}: "cooldown" should be a number of seconds, 0 or more`,
+			);
+		if (v.weight !== undefined) {
+			if (!(v.weight in ENUMS.weight))
+				problems.push(
+					`${where}: "weight" should be one of ${Object.keys(ENUMS.weight).join(", ")}`,
+				);
+			else if (!WEIGHTED_EVENTS.includes(v.name))
+				problems.push(
+					`${where}: "weight" only works on ${WEIGHTED_EVENTS.join(", ")}, whose events carry the skill's weight`,
+				);
+		}
+		if (!Array.isArray(v.clips)) {
+			problems.push(`${where} needs a "clips" list`);
+			continue;
+		}
+		if (v.clips.length > VOICE_CLIPS.max)
+			problems.push(
+				`${where} has ${v.clips.length} clips; keep the best ${VOICE_CLIPS.max} at most (decision 0010)`,
+			);
+		const clipSeen = new Set();
+		for (const c of v.clips) {
+			if (typeof c !== "string" || !SOUND_FILE.test(c))
+				problems.push(
+					`${where}: clip ${JSON.stringify(c)} should be a .mp3 name in ${SOUND_DIR}/`,
+				);
+			else if (clipSeen.has(c))
+				problems.push(`${where}: clip "${c}" is listed twice`);
+			clipSeen.add(c);
+		}
+	}
+}
+
+/** A voice with every field filled in, and its weight as a number (the value of a skill event). */
+function fullVoice(v) {
+	const out = {};
+	for (const [k, fallback] of Object.entries(VOICE_FIELDS))
+		if (k !== "name") out[k] = v[k] ?? fallback;
+	out.weight = ENUMS.weight[out.weight];
+	return out;
+}
 
 /** Sound files: where they live, what a name looks like, and the limits from decision 0009. */
 export const SOUND_DIR = "assets/sounds";
@@ -372,7 +468,10 @@ export function validate(content) {
 			problems.push(`missing the "${key}" list`);
 	}
 	const extra = Object.keys(content ?? {}).filter(
-		(k) => !["parts", "events", "sounds", ...Object.keys(TABLES)].includes(k),
+		(k) =>
+			!["parts", "events", "sounds", "voices", ...Object.keys(TABLES)].includes(
+				k,
+			),
 	);
 	for (const k of extra) problems.push(`unknown top-level list "${k}"`);
 	if (problems.length) return problems;
@@ -393,6 +492,7 @@ export function validate(content) {
 	}
 	unique("events", content.events, null);
 	validateSounds(content.sounds, content.events, problems);
+	validateVoices(content.voices, content.events, problems);
 	for (const table of Object.keys(TABLES)) unique(table, content[table]);
 
 	for (const [table, def] of Object.entries(TABLES)) {
@@ -711,6 +811,18 @@ export function generate(content) {
 		)};`,
 	);
 
+	js.push(
+		"",
+		"/** Voice lines by event name (decision 0010), played by src/audio.js. `weight` is a number, as skill events send it. */",
+		`export const VOICES = ${JSON.stringify(
+			Object.fromEntries(
+				(content.voices ?? []).map((v) => [v.name, fullVoice(v)]),
+			),
+			null,
+			2,
+		)};`,
+	);
+
 	// WGSL.
 	const wgsl = [HEADER("//"), "// Part ids."];
 	for (const p of content.parts)
@@ -778,6 +890,10 @@ export function parseSoundSources(text) {
 export function checkSoundFiles(content, files, sources) {
 	const problems = [];
 	const listed = parseSoundSources(sources);
+	for (const v of content.voices ?? [])
+		for (const c of Array.isArray(v?.clips) ? v.clips : [])
+			if (SOUND_FILE.test(c) && !files.has(c))
+				problems.push(`voices: "${v.name}": ${SOUND_DIR}/${c} does not exist`);
 	for (const s of content.sounds ?? [])
 		for (const [j, l] of (s.layers ?? []).entries())
 			if (l?.kind === "sample" && SOUND_FILE.test(l.file) && !files.has(l.file))
@@ -819,6 +935,19 @@ export function checkSoundFiles(content, files, sources) {
 	return problems;
 }
 
+/** The files in `files` that no sample layer or voice names. */
+export function unusedSoundFiles(content, files) {
+	const used = new Set([
+		...(content.sounds ?? []).flatMap((s) =>
+			(s.layers ?? []).filter((l) => l?.kind === "sample").map((l) => l.file),
+		),
+		...(content.voices ?? []).flatMap((v) =>
+			Array.isArray(v?.clips) ? v.clips : [],
+		),
+	]);
+	return [...files.keys()].filter((f) => !used.has(f));
+}
+
 /** The files in assets/sounds/ besides SOURCES.md, with their sizes, and SOURCES.md's text. */
 async function readSoundFiles() {
 	const dir = join(ROOT, SOUND_DIR);
@@ -846,6 +975,12 @@ async function main() {
 	}
 	const { files, sources } = await readSoundFiles();
 	const soundProblems = checkSoundFiles(content, files, sources);
+	const unused = unusedSoundFiles(content, files);
+	const unusedNote = `not used by any sound or voice in ${SOURCE}: ${unused.join(", ")}. Delete them (and their rows in ${SOUND_DIR}/SOURCES.md), or paste the copied values from ?sounds.`;
+	if (unused.length && check)
+		soundProblems.push(`${SOUND_DIR}/ has files ${unusedNote}`);
+	else if (unused.length)
+		console.warn(`Warning: ${SOUND_DIR}/ has files ${unusedNote}`);
 	if (soundProblems.length) {
 		console.error(
 			`Problems with the sound files:\n  ${soundProblems.join("\n  ")}`,

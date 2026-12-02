@@ -2258,3 +2258,6 @@ export const SOUNDS = {
     ]
   }
 };
+
+/** Voice lines by event name (decision 0010), played by src/audio.js. `weight` is a number, as skill events send it. */
+export const VOICES = {};

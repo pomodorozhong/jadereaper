@@ -29,3 +29,4 @@ Copy [0000-template.md](0000-template.md) to the next free number, such as `0002
 | [0007](0007-build-the-wasm-in-ci.md) | Build the wasm in CI, and check the core and the JavaScript on every PR | decided |
 | [0008](0008-paper-puppet-art-plan.md) | Paper sheets in 3D, posed in the core, with the traced line art kept | decided |
 | [0009](0009-audio-files-for-sounds.md) | Allow short audio files in sounds, as mono MP3 uploaded through the sound gallery | decided |
+| [0010](0010-voice-lines.md) | Voice lines: a chance to speak, a few picked clips per event, and one voice at a time | decided |

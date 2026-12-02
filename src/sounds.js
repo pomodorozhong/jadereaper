@@ -13,6 +13,7 @@ import {
 } from "./audio.js";
 import { SOUNDS } from "./content.js";
 import { createStage, SCENES, sceneFor } from "./stage.js";
+import { createVoicePicker } from "./voices.js";
 
 /** Slider ranges per layer field: [min, max, step]. Frequencies use a log slider (see `logField`). */
 const FIELDS = {
@@ -194,6 +195,20 @@ export function addSoundGallery(audio, store, game) {
 	#sndLayers output, #sndTop output { font-variant-numeric: tabular-nums; color: ${INK}; opacity: 1; }
 	#sndLayers input[type=range] { width: 100%; min-width: 0; margin: 0; }
 	#sndTop { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+	#sndVoice .vc-bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+	#sndVoice .vc-bar input[type=range] { width: 6em; vertical-align: middle; }
+	#sndVoice .vc-dim { color: #7a6f5c; }
+	#sndVoice .vc-picks { display: flex; flex-wrap: wrap; gap: 4px; }
+	#sndVoice .vc-pick { display: inline-flex; gap: 4px; align-items: center; padding: 1px 4px; border: 1px solid ${FAINT}; border-radius: 4px; background: #fffdf6; }
+	#sndVoice .vc-pick.on { border-color: #b5402a; background: #b5402a1a; }
+	#sndVoice .vc-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(17em, 1fr)); gap: 3px 10px; max-height: 18em; overflow: auto; margin-top: 4px; }
+	#sndVoice .vc-cand { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; min-width: 0; padding: 1px 0; }
+	#sndVoice .vc-text { display: flex; flex-direction: column; min-width: 0; }
+	#sndVoice .vc-cand .vc-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+	#sndVoice .vc-meta { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	#sndVoice .vc-cand.heard .vc-title { color: #7a6f5c; }
+	#sndVoice .vc-cand.picked .vc-title { font-weight: 600; color: #2f6b5a; }
+	#sndVoice button[disabled] { opacity: 0.4; cursor: default; }
 	@media (max-width: 640px) { #snd { grid-template-columns: 1fr; grid-template-rows: 8em 1fr; } }`;
 	document.head.append(style);
 
@@ -204,6 +219,7 @@ export function addSoundGallery(audio, store, game) {
 	  <div class="snd-card" id="sndTop"></div>
 	  <div class="snd-card"><div id="sndSceneBar"></div><div id="sndScene"></div></div>
 	  <div class="snd-card"><canvas id="sndStrip"></canvas></div>
+	  <div class="snd-card" id="sndVoice"></div>
 	  <div id="sndLayers"></div>
 	</div>`;
 	document.body.append(root);
@@ -215,6 +231,12 @@ export function addSoundGallery(audio, store, game) {
 	const canvas = root.querySelector("#sndStrip");
 	const sceneBar = root.querySelector("#sndSceneBar");
 	const sceneBox = root.querySelector("#sndScene");
+	const voice = createVoicePicker({
+		box: root.querySelector("#sndVoice"),
+		audio,
+		store,
+		onChange: () => markTuned(),
+	});
 
 	const save = () => {
 		const tuned = Object.fromEntries(
@@ -237,7 +259,8 @@ export function addSoundGallery(audio, store, game) {
 		for (const el of list.querySelectorAll("[data-name]"))
 			el.classList.toggle(
 				"tuned",
-				!same(recipes[el.dataset.name], SOUNDS[el.dataset.name]),
+				!same(recipes[el.dataset.name], SOUNDS[el.dataset.name]) ||
+					voice.isTuned(el.dataset.name),
 			);
 	};
 
@@ -272,6 +295,7 @@ export function addSoundGallery(audio, store, game) {
 		buildTop();
 		buildLayers();
 		buildScene();
+		voice.show(name);
 		refresh();
 	}
 
@@ -284,7 +308,11 @@ export function addSoundGallery(audio, store, game) {
 		game.showEvent(name, x, y, value);
 		if (!name || (name !== current && !view.others)) return;
 		const stretch = 1 / view.speed;
-		const t = audio.play(name, { stretch });
+		const t = audio.play(name, {
+			stretch,
+			value,
+			speakAlways: voice.always && name === current,
+		});
 		if (t !== null && name === current) playStart = { t, name, stretch };
 	}
 
@@ -382,8 +410,8 @@ export function addSoundGallery(audio, store, game) {
 		${r.pitch ? `<span title="Each play steps through these frequency multipliers">pitch steps: ${r.pitch.join(", ")}</span>` : ""}
 		<span style="flex:1"></span>
 		<button type="button" id="sndReset" title="Back to the recipe in content/game.json">Reset sound</button>
-		<button type="button" id="sndResetAll" title="Every sound back to content/game.json, and forget the tuned sounds saved in this browser">Reset all</button>
-		<button type="button" id="sndCopy" title="Copy the whole sounds list, to paste over the one in content/game.json">Copy values</button>
+		<button type="button" id="sndResetAll" title="Every sound and voice back to content/game.json, and forget the tuned ones saved in this browser">Reset all</button>
+		<button type="button" id="sndCopy" title="Copy the whole sounds and voices lists, to paste over the two in content/game.json">Copy values</button>
 		<button type="button" id="sndGame" title="Play the game with the tuned sounds (?debug)">Play the game</button>
 		<div style="flex-basis:100%;color:#7a6f5c">${burstNote || "Space plays, up and down pick a sound. Tune by ear in a normal browser: a background or throttled tab plays sound late."}</div>`;
 		top.querySelector("#sndPlay").onclick = play;
@@ -408,11 +436,12 @@ export function addSoundGallery(audio, store, game) {
 			const rest = store.load();
 			delete rest.sounds;
 			store.save(rest);
+			voice.resetAll();
 			markTuned();
 			select(current);
 		};
 		top.querySelector("#sndCopy").onclick = () => {
-			const text = soundsJson(recipes);
+			const text = `${soundsJson(recipes)},\n${voice.json()}`;
 			const note = (msg) => {
 				burstNote = msg;
 				buildTop();
@@ -420,7 +449,7 @@ export function addSoundGallery(audio, store, game) {
 			(navigator.clipboard?.writeText(text) ?? Promise.reject())
 				.then(() =>
 					note(
-						'Copied the "sounds" list: paste it over the one at the end of content/game.json, then run ./build.sh.',
+						'Copied the "sounds" and "voices" lists: paste them over the two at the end of content/game.json, then run ./build.sh.',
 					),
 				)
 				.catch(() => {
@@ -918,6 +947,7 @@ export function addSoundGallery(audio, store, game) {
 		placeCanvas();
 		if (!view.paused) stage.step(dt * view.speed);
 		draw();
+		voice.tick();
 		return true;
 	};
 }

@@ -5,8 +5,13 @@
 //
 // The Lightbox is then at http://localhost:5173/tools/lightbox.html.
 //
-// It has one write endpoint, POST /api/sounds, for the sound gallery's uploads (decision 0009): it converts the
-// file with ffmpeg and saves it into assets/sounds/, with its row in SOURCES.md. Nothing else is ever written.
+// It has two write endpoints for the sound gallery, which both convert a file with ffmpeg and save it into
+// assets/sounds/ with its row in SOURCES.md; nothing else is ever written:
+//   POST /api/sounds           an uploaded file (decision 0009)
+//   POST /api/voices/import    a clip from the clip gallery, for a voice line (decision 0010)
+// and read-only ones: GET /api/sounds (the folder's files), GET /api/voices/candidates (the clip gallery's clips)
+// and GET /api/voices/clip (one clip's audio, to audition). The clip gallery is the jipandan-clip-gallary
+// checkout next to this one, or the folder in CLIP_GALLERY.
 
 import { execFile } from "node:child_process";
 import {
@@ -14,6 +19,7 @@ import {
 	createReadStream,
 	existsSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
@@ -29,6 +35,7 @@ import {
 	SOUND_FILE,
 	SOUND_LICENSES,
 	SOUND_LIMITS,
+	parseSoundSources,
 } from "./content.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -149,6 +156,59 @@ const json = (res, status, body) =>
 		.writeHead(status, { "Content-Type": "application/json; charset=utf-8" })
 		.end(JSON.stringify(body));
 
+const sameOrigin = (req) => req.headers.origin === `http://${req.headers.host}`;
+
+/**
+ * Convert `bytes` (any audio file) with ffmpeg, save it into assets/sounds/ under a name made from `hint`, and add
+ * its row to SOURCES.md. Answers `{ file, bytes }`, or `{ error }`.
+ */
+async function saveSound(res, bytes, hint, license, source) {
+	const dir = join(ROOT, SOUND_DIR);
+	const tmp = mkdtempSync(join(tmpdir(), "jadereaper-sound-"));
+	try {
+		const input = join(tmp, "upload");
+		const output = join(tmp, "out.mp3");
+		writeFileSync(input, bytes);
+		try {
+			await promisify(execFile)("ffmpeg", FFMPEG_ARGS(input, output));
+		} catch (err) {
+			json(res, err.code === "ENOENT" ? 501 : 422, {
+				error:
+					err.code === "ENOENT"
+						? "Converting needs ffmpeg (brew install ffmpeg), then restart npm start."
+						: `ffmpeg could not read it as audio: ${String(
+								err.stderr || err.message,
+							)
+								.trim()
+								.split("\n")
+								.pop()}`,
+			});
+			return;
+		}
+		const mp3 = readFileSync(output);
+		if (mp3.length > SOUND_LIMITS.file) {
+			json(res, 413, {
+				error: `Converted, it is ${Math.ceil(mp3.length / 1024)} KB, over the ${SOUND_LIMITS.file / 1024} KB limit (about 20 s). Trim it and try again.`,
+			});
+			return;
+		}
+		const file = soundFileName(hint, dir);
+		if (!SOUND_FILE.test(file)) throw new Error(`bad file name ${file}`);
+		writeFileSync(join(dir, file), mp3, { flag: "wx" });
+		const sources = join(dir, "SOURCES.md");
+		const text = readFileSync(sources, "utf8");
+		appendFileSync(
+			sources,
+			`${text.endsWith("\n") ? "" : "\n"}| \`${file}\` | ${license} | ${source} |\n`,
+		);
+		json(res, 200, { file, bytes: mp3.length });
+	} catch (err) {
+		json(res, 500, { error: err.message });
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+}
+
 /**
  * POST /api/sounds?name=<original file name>&license=own|CC0&source=<where it came from>, with the file as the
  * body. Converts it, saves it into assets/sounds/ under a new name, adds its row to SOURCES.md, and answers
@@ -156,8 +216,7 @@ const json = (res, status, body) =>
  * browser cannot write here.
  */
 async function uploadSound(req, res, url) {
-	const host = req.headers.host;
-	if (req.headers.origin !== `http://${host}`) {
+	if (!sameOrigin(req)) {
 		json(res, 403, {
 			error: "Uploads are only taken from this server's own pages.",
 		});
@@ -193,60 +252,135 @@ async function uploadSound(req, res, url) {
 		json(res, 400, { error: "The file is empty." });
 		return;
 	}
-	const dir = join(ROOT, SOUND_DIR);
-	const tmp = mkdtempSync(join(tmpdir(), "jadereaper-sound-"));
+	await saveSound(
+		res,
+		body,
+		url.searchParams.get("name"),
+		license,
+		source || "Recorded by the maintainer",
+	);
+}
+
+/** The clip gallery's folder, or null: CLIP_GALLERY, or jipandan-clip-gallary next to this checkout or its main one. */
+export function clipGallery() {
+	if (process.env.CLIP_GALLERY)
+		return existsSync(process.env.CLIP_GALLERY)
+			? process.env.CLIP_GALLERY
+			: null;
+	const roots = [ROOT];
+	// In a worktree, .git is a file pointing into the main checkout's .git folder.
 	try {
-		const input = join(tmp, "upload");
-		const output = join(tmp, "out.mp3");
-		writeFileSync(input, body);
-		try {
-			await promisify(execFile)("ffmpeg", FFMPEG_ARGS(input, output));
-		} catch (err) {
-			json(res, err.code === "ENOENT" ? 501 : 422, {
-				error:
-					err.code === "ENOENT"
-						? "Converting uploads needs ffmpeg (brew install ffmpeg), then restart npm start."
-						: `ffmpeg could not read it as audio: ${String(
-								err.stderr || err.message,
-							)
-								.trim()
-								.split("\n")
-								.pop()}`,
-			});
-			return;
-		}
-		const mp3 = readFileSync(output);
-		if (mp3.length > SOUND_LIMITS.file) {
-			json(res, 413, {
-				error: `Converted, it is ${Math.ceil(mp3.length / 1024)} KB, over the ${SOUND_LIMITS.file / 1024} KB limit (about 20 s). Trim it and try again.`,
-			});
-			return;
-		}
-		const file = soundFileName(url.searchParams.get("name"), dir);
-		if (!SOUND_FILE.test(file)) throw new Error(`bad file name ${file}`);
-		writeFileSync(join(dir, file), mp3, { flag: "wx" });
-		const sources = join(dir, "SOURCES.md");
-		const text = readFileSync(sources, "utf8");
-		appendFileSync(
-			sources,
-			`${text.endsWith("\n") ? "" : "\n"}| \`${file}\` | ${license} | ${source || "Recorded by the maintainer"} |\n`,
-		);
-		json(res, 200, { file, bytes: mp3.length });
-	} catch (err) {
-		json(res, 500, { error: err.message });
-	} finally {
-		rmSync(tmp, { recursive: true, force: true });
+		const git = readFileSync(join(ROOT, ".git"), "utf8");
+		const m = git.match(/^gitdir: (.*)[\\/]\.git[\\/]worktrees[\\/]/m);
+		if (m) roots.push(m[1]);
+	} catch {}
+	for (const root of roots) {
+		const dir = join(root, "..", "jipandan-clip-gallary");
+		if (existsSync(join(dir, "src", "data", "clips.json"))) return dir;
 	}
+	return null;
+}
+
+/** The clip gallery's clips.json, or null when there is no clip gallery. */
+function readClips() {
+	const dir = clipGallery();
+	if (!dir) return null;
+	const data = JSON.parse(
+		readFileSync(join(dir, "src", "data", "clips.json"), "utf8"),
+	);
+	return { dir, data };
+}
+
+/** The SOURCES.md source of a clip imported from the clip gallery; also how an earlier import is found. */
+export const clipSource = (clip) =>
+	`jipandan-clip-gallary src/${clip.audio} (${[
+		clip["source-game"],
+		clip.recording,
+	]
+		.filter(Boolean)
+		.join(", ")})`.replace(/[|\r\n]+/g, " ");
+
+const NO_GALLERY = {
+	error:
+		"No clip gallery found: check out jipandan-clip-gallary next to this repository, or set CLIP_GALLERY to its folder, then restart npm start.",
+};
+
+/** A listed clip by its `audio` path, so only the clip gallery's own clips are ever read. */
+function findClip(clips, audio) {
+	return clips.data.clips.find((c) => c.audio === audio) ?? null;
+}
+
+/** The handlers for /api/..., by method and path. Each answers JSON or the clip's audio. */
+async function api(req, res, url) {
+	const route = `${req.method} ${url.pathname}`;
+	const dir = join(ROOT, SOUND_DIR);
+	const sources = () =>
+		parseSoundSources(readFileSync(join(dir, "SOURCES.md"), "utf8"));
+	if (route === "POST /api/sounds") return uploadSound(req, res, url);
+	if (route === "GET /api/sounds") {
+		const files = readdirSync(dir)
+			.filter((f) => f !== "SOURCES.md" && !f.startsWith("."))
+			.map((file) => ({ file, bytes: statSync(join(dir, file)).size }));
+		return json(res, 200, { files, limits: SOUND_LIMITS });
+	}
+	if (url.pathname.startsWith("/api/voices/")) {
+		const clips = readClips();
+		if (!clips) return json(res, 404, NO_GALLERY);
+		if (route === "GET /api/voices/candidates") {
+			const imported = new Map(
+				[...sources()].map(([file, row]) => [row.source, file]),
+			);
+			return json(res, 200, {
+				dimensions: clips.data.dimensions ?? [],
+				clips: clips.data.clips.map((c) => {
+					const path = join(clips.dir, "src", c.audio);
+					return {
+						...c,
+						bytes: existsSync(path) ? statSync(path).size : 0,
+						imported: imported.get(clipSource(c)) ?? null,
+					};
+				}),
+			});
+		}
+		const clip = findClip(clips, url.searchParams.get("audio"));
+		const path = clip && join(clips.dir, "src", clip.audio);
+		if (!clip || !existsSync(path))
+			return json(res, 404, { error: "No such clip in the clip gallery." });
+		if (route === "GET /api/voices/clip") {
+			res.writeHead(200, {
+				"Content-Type": TYPES[extname(path)] || "application/octet-stream",
+				"Content-Length": statSync(path).size,
+			});
+			createReadStream(path).pipe(res);
+			return;
+		}
+		if (route === "POST /api/voices/import") {
+			if (!sameOrigin(req))
+				return json(res, 403, {
+					error: "Imports are only taken from this server's own pages.",
+				});
+			const source = clipSource(clip);
+			for (const [file, row] of sources())
+				if (row.source === source && existsSync(join(dir, file)))
+					return json(res, 200, {
+						file,
+						bytes: statSync(join(dir, file)).size,
+						reused: true,
+					});
+			const stem = clip.audio.split("/").pop();
+			return saveSound(res, readFileSync(path), `voice-${stem}`, "own", source);
+		}
+	}
+	res.writeHead(404).end();
 }
 
 /** Start serving the repository root on 127.0.0.1. Resolves to the server once it listens. */
 export function serve(port = 5173) {
 	const server = createServer((req, res) => {
-		if (req.url.startsWith("/api/sounds")) {
-			const url = new URL(req.url, "http://localhost");
-			if (req.method !== "POST" || url.pathname !== "/api/sounds")
-				res.writeHead(405, { Allow: "POST" }).end();
-			else uploadSound(req, res, url);
+		if (req.url.startsWith("/api/")) {
+			api(req, res, new URL(req.url, "http://localhost")).catch((err) =>
+				json(res, 500, { error: err.message }),
+			);
 			return;
 		}
 		let path;
