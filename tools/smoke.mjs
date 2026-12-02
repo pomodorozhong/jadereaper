@@ -110,6 +110,9 @@ try {
 		await page
 			.locator('#sndList label[data-name="hurt"]')
 			.click({ timeout: TIMEOUT_MS });
+		// Start from a voice with no clips, whatever content/game.json ships for hurt: its "Random line" is disabled.
+		const existing = page.locator("#vcRemove");
+		if (await existing.count()) await existing.click();
 		await page.locator("#vcCreate").click();
 		await page.locator("#vcSay").waitFor();
 		const covered = await page.evaluate(() =>
