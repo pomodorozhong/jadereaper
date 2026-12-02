@@ -89,3 +89,72 @@ test("rejects unknown and missing fields, and bad values", () => {
 	assert.ok(problems.some((p) => p.includes('"area" should be one of')));
 	assert.ok(problems.some((p) => p.includes('"after" should be')));
 });
+
+test("every event and menu sound has a recipe, generated with every layer field filled in", async () => {
+	const names = real.sounds.map((s) => s.name);
+	for (const e of [...real.events, "ui", "confirm"])
+		assert.ok(names.includes(e), `no sound for "${e}"`);
+	const js = generate(real).js;
+	const sounds = JSON.parse(
+		js.slice(js.indexOf("export const SOUNDS = ") + 22).replace(/;\s*$/, ""),
+	);
+	for (const [name, s] of Object.entries(sounds)) {
+		assert.ok(s.gap >= 0, name);
+		for (const l of s.layers) {
+			const keys =
+				l.kind === "noise"
+					? [
+							"kind",
+							"filter",
+							"delay",
+							"attack",
+							"dur",
+							"f0",
+							"f1",
+							"q",
+							"gain",
+						]
+					: ["kind", "wave", "delay", "attack", "dur", "f0", "f1", "gain"];
+			assert.deepEqual(Object.keys(l), keys, name);
+		}
+	}
+});
+
+test("fills left-out sound fields with their defaults", () => {
+	const c = copy();
+	c.sounds = [
+		{ name: "hit", layers: [{ kind: "tone", dur: 0.1, f0: 440, gain: 0.2 }] },
+	];
+	assert.deepEqual(validate(c), []);
+	const js = generate(c).js;
+	assert.match(js, /"gap": 0.02/);
+	assert.match(js, /"wave": "sine"/);
+	assert.match(js, /"f1": 440/);
+});
+
+test("rejects bad sounds", () => {
+	const c = copy();
+	c.sounds.push({ name: "no_such_event", layers: [] });
+	c.sounds.push({ ...c.sounds[0] });
+	c.sounds[1].layers[0].filter = "notch";
+	c.sounds[1].layers[1].spin = 1;
+	c.sounds[2].layers[0].dur = 0;
+	c.sounds[3].layers = [];
+	c.sounds[4].layers[0].attack = 5;
+	c.sounds[5].pitch = [];
+	const problems = validate(c);
+	for (const want of [
+		'got "no_such_event"',
+		'duplicate name "hit"',
+		'"filter" should be one of',
+		'unknown field "spin"',
+		'"dur" should be a number above 0',
+		'needs a "layers" list',
+		'"attack" should be shorter than "dur"',
+		'"pitch" should be a list',
+	])
+		assert.ok(
+			problems.some((p) => p.includes(want)),
+			`expected a problem with ${want}; got:\n${problems.join("\n")}`,
+		);
+});

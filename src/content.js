@@ -1655,3 +1655,606 @@ export const MOVES = [
     "special": "finisher"
   }
 ];
+
+/** Sound recipes by name (an event's name, or ui and confirm), played by src/audio.js. Every layer field is filled in. */
+export const SOUNDS = {
+  "hit": {
+    "gap": 0.045,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.05,
+        "f0": 2200,
+        "f1": 900,
+        "q": 2,
+        "gain": 0.25
+      }
+    ]
+  },
+  "kill": {
+    "gap": 0.06,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.16,
+        "f0": 1400,
+        "f1": 200,
+        "q": 1,
+        "gain": 0.4
+      },
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.12,
+        "f0": 180,
+        "f1": 70,
+        "gain": 0.25
+      }
+    ]
+  },
+  "pickup": {
+    "gap": 0.05,
+    "pitch": [
+      1.1225,
+      1.2599,
+      1.4983,
+      1.6818,
+      2,
+      2.2449,
+      2.5198,
+      1
+    ],
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.09,
+        "f0": 523.25,
+        "f1": 523.25,
+        "gain": 0.16
+      }
+    ]
+  },
+  "levelup": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 523.25,
+        "f1": 523.25,
+        "gain": 0.25
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.08,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 659.25,
+        "f1": 659.25,
+        "gain": 0.25
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.16,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 880,
+        "f1": 880,
+        "gain": 0.25
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.24,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 1046.5,
+        "f1": 1046.5,
+        "gain": 0.25
+      }
+    ]
+  },
+  "hurt": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sawtooth",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.2,
+        "f0": 170,
+        "f1": 70,
+        "gain": 0.3
+      },
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.18,
+        "f0": 700,
+        "f1": 250,
+        "q": 1,
+        "gain": 0.35
+      }
+    ]
+  },
+  "slash": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "highpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.14,
+        "f0": 900,
+        "f1": 3800,
+        "q": 1,
+        "gain": 0.22
+      }
+    ]
+  },
+  "shoot": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.06,
+        "f0": 3200,
+        "f1": 1800,
+        "q": 3,
+        "gain": 0.18
+      }
+    ]
+  },
+  "pulse": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.35,
+        "f0": 130,
+        "f1": 45,
+        "gain": 0.45
+      },
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.3,
+        "f0": 900,
+        "f1": 120,
+        "q": 1,
+        "gain": 0.25
+      }
+    ]
+  },
+  "death": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.45,
+        "f0": 523.25,
+        "f1": 523.25,
+        "gain": 0.3
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.16,
+        "attack": 0.008,
+        "dur": 0.45,
+        "f0": 392,
+        "f1": 392,
+        "gain": 0.3
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.32,
+        "attack": 0.008,
+        "dur": 0.45,
+        "f0": 293.67,
+        "f1": 293.67,
+        "gain": 0.3
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.48,
+        "attack": 0.008,
+        "dur": 0.45,
+        "f0": 261.63,
+        "f1": 261.63,
+        "gain": 0.3
+      }
+    ]
+  },
+  "heal": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.25,
+        "f0": 660,
+        "f1": 990,
+        "gain": 0.25
+      }
+    ]
+  },
+  "elite": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sawtooth",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.7,
+        "f0": 90,
+        "f1": 60,
+        "gain": 0.3
+      },
+      {
+        "kind": "tone",
+        "wave": "sawtooth",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.7,
+        "f0": 95,
+        "f1": 63,
+        "gain": 0.3
+      }
+    ]
+  },
+  "strike": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.12,
+        "f0": 600,
+        "f1": 200,
+        "q": 1,
+        "gain": 0.3
+      }
+    ]
+  },
+  "clear": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.35,
+        "f0": 659.25,
+        "f1": 659.25,
+        "gain": 0.22
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.1,
+        "attack": 0.008,
+        "dur": 0.35,
+        "f0": 880,
+        "f1": 880,
+        "gain": 0.22
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.2,
+        "attack": 0.008,
+        "dur": 0.35,
+        "f0": 1174.66,
+        "f1": 1174.66,
+        "gain": 0.22
+      }
+    ]
+  },
+  "win": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 523.25,
+        "f1": 523.25,
+        "gain": 0.26
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.14,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 659.25,
+        "f1": 659.25,
+        "gain": 0.26
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.28,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 880,
+        "f1": 880,
+        "gain": 0.26
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.42,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 1046.5,
+        "f1": 1046.5,
+        "gain": 0.26
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.56,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 1318.5,
+        "f1": 1318.5,
+        "gain": 0.26
+      }
+    ]
+  },
+  "enrage": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.6,
+        "f0": 900,
+        "f1": 120,
+        "q": 1,
+        "gain": 0.45
+      },
+      {
+        "kind": "tone",
+        "wave": "sawtooth",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.6,
+        "f0": 110,
+        "f1": 70,
+        "gain": 0.12
+      }
+    ]
+  },
+  "boss_down": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.35,
+        "f0": 500,
+        "f1": 80,
+        "q": 1,
+        "gain": 0.5
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.1,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 880,
+        "f1": 880,
+        "gain": 0.2
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0.2,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 659.25,
+        "f1": 659.25,
+        "gain": 0.2
+      }
+    ]
+  },
+  "grab": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "lowpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.2,
+        "f0": 700,
+        "f1": 200,
+        "q": 1,
+        "gain": 0.4
+      }
+    ]
+  },
+  "stance": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.4,
+        "f0": 1046.5,
+        "f1": 1046.5,
+        "gain": 0.2
+      },
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0.12,
+        "attack": 0.008,
+        "dur": 0.4,
+        "f0": 783.99,
+        "f1": 783.99,
+        "gain": 0.2
+      }
+    ]
+  },
+  "finisher": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sawtooth",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 2.8,
+        "f0": 70,
+        "f1": 220,
+        "gain": 0.08
+      }
+    ]
+  },
+  "reaction": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.25,
+        "f0": 1800,
+        "f1": 400,
+        "q": 1.5,
+        "gain": 0.3
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.3,
+        "f0": 1174.66,
+        "f1": 659.25,
+        "gain": 0.15
+      }
+    ]
+  },
+  "poison": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "tone",
+        "wave": "sine",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.14,
+        "f0": 320,
+        "f1": 190,
+        "gain": 0.12
+      },
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.1,
+        "f0": 500,
+        "f1": 300,
+        "q": 3,
+        "gain": 0.12
+      }
+    ]
+  },
+  "ui": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.035,
+        "f0": 2600,
+        "f1": 2600,
+        "q": 4,
+        "gain": 0.2
+      }
+    ]
+  },
+  "confirm": {
+    "gap": 0.02,
+    "layers": [
+      {
+        "kind": "noise",
+        "filter": "bandpass",
+        "delay": 0,
+        "attack": 0,
+        "dur": 0.05,
+        "f0": 1800,
+        "f1": 1800,
+        "q": 2,
+        "gain": 0.25
+      },
+      {
+        "kind": "tone",
+        "wave": "triangle",
+        "delay": 0,
+        "attack": 0.008,
+        "dur": 0.12,
+        "f0": 659.25,
+        "f1": 659.25,
+        "gain": 0.18
+      }
+    ]
+  }
+};
