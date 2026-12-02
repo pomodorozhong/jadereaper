@@ -269,7 +269,8 @@ export async function createRenderer(canvas) {
 			canvas.width = w;
 			canvas.height = h;
 		}
-		view.px = (WORLD_HEIGHT * Math.max(1, zoom || 1)) / Math.min(w, h);
+		// Below 1 is a close-up, which only the sound gallery's scene asks for; the core's zoom is 1 or more.
+		view.px = (WORLD_HEIGHT * (zoom > 0 ? zoom : 1)) / Math.min(w, h);
 		view.w = w * view.px;
 		view.h = h * view.px;
 		return view;

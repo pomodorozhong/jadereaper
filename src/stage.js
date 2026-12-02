@@ -1,0 +1,170 @@
+// The sound gallery's scenes: short moments of the game replayed on a loop by the real simulation (core/src/stage.rs),
+// so a sound can be judged against what the player sees when it plays. Each scene sets up the player and its
+// enemies, then holds the player's buttons at set times; the core does the rest and sends its events as usual.
+import { EVENT, KINDS, SKILLS } from "./content.js";
+import { BUTTON } from "./data.js";
+
+/** How much of the usual view the scene shows: a close-up, so a hit reads at the size of the box. */
+export const SCENE_ZOOM = 0.55;
+
+const kind = (name) => KINDS.findIndex((k) => k.name === name);
+const skill = (name) => SKILLS.findIndex((s) => s.name === name);
+/** Hold a skill button for a few frames from `at` seconds, aiming `(ax, ay)` from the player. */
+const press = (at, buttons, ax = 1, ay = 0) => ({
+	from: at,
+	to: at + 0.1,
+	buttons,
+	ax,
+	ay,
+});
+/** Walk the player in direction `(mx, my)` from `from` to `to` seconds. */
+const walk = (from, to, mx, my = 0) => ({ from, to, mx, my, buttons: 0 });
+
+/**
+ * The scenes, by name. `sounds` are the sounds a scene shows (the gallery picks the first scene that lists the
+ * selected sound); `length` is the loop's length in seconds of game time.
+ */
+export const SCENES = {
+	swing: {
+		label: "Scythe swing hits a blot",
+		sounds: ["slash", "hit"],
+		length: 1.5,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("talisman"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 85, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 85, 0)],
+	},
+	kill: {
+		label: "Scythe swing kills a weak blot",
+		sounds: ["kill"],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("talisman"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 85, 0, 1, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 85, 0)],
+	},
+	talisman: {
+		label: "Talisman shot at a blot",
+		sounds: ["shoot"],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("talisman"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 220, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL2, 220, 0)],
+	},
+	pulse: {
+		label: "Pulse hits two blots",
+		sounds: ["pulse"],
+		length: 1.8,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("talisman"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 70, -10, 0, 1);
+			core.jr_stage_enemy(kind("blot"), -70, 20, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL3, 1, 0)],
+	},
+	lunge: {
+		label: "A blot lunges at the player",
+		sounds: ["strike", "hurt"],
+		length: 2.6,
+		setup(core) {
+			core.jr_stage_enemy(kind("blot"), 90, 0, 0, 0);
+		},
+		input: [],
+	},
+	poison: {
+		label: "The player walks into poison",
+		sounds: ["poison"],
+		length: 2.2,
+		setup(core) {
+			for (const dx of [50, 80, 110]) core.jr_stage_puddle(dx, 0);
+		},
+		input: [walk(0.4, 1.1, 1)],
+	},
+	death: {
+		label: "Poison finishes off the player",
+		sounds: ["death"],
+		length: 2.6,
+		setup(core) {
+			core.jr_stage_player_hp(1);
+			core.jr_stage_puddle(60, 0);
+		},
+		input: [walk(0.4, 0.9, 1)],
+	},
+};
+
+/** The scene for a sound, or null when none shows it. */
+export function sceneFor(sound) {
+	return (
+		Object.keys(SCENES).find((n) => SCENES[n].sounds.includes(sound)) ?? null
+	);
+}
+
+/** Sound names for the core's event ids. */
+const EVENT_NAMES = Object.fromEntries(
+	Object.entries(EVENT).map(([k, v]) => [v, k.toLowerCase()]),
+);
+
+/**
+ * Run a scene on the core. `step(dt)` advances it by `dt` seconds of game time, restarting it at the end of its
+ * loop, and calls `onEvent(name, x, y, value)` for each event the core sends.
+ */
+export function createStage(core, onEvent) {
+	let scene = null;
+	let t = 0;
+	const SEED = 7;
+
+	function restart() {
+		core.jr_stage_begin(SEED);
+		scene.setup(core);
+		t = 0;
+	}
+
+	return {
+		/** Show a scene by name, or none with null. */
+		set(name) {
+			scene = SCENES[name] ?? null;
+			if (scene) restart();
+		},
+		get time() {
+			return t;
+		},
+		get length() {
+			return scene?.length ?? 0;
+		},
+		restart() {
+			if (scene) restart();
+		},
+		step(dt) {
+			if (!scene) return;
+			if (t >= scene.length) restart();
+			const held = scene.input.find((p) => t >= p.from && t < p.to);
+			core.jr_input(
+				held?.mx ?? 0,
+				held?.my ?? 0,
+				held?.ax ?? 0,
+				held?.ay ?? 0,
+				held?.buttons ?? 0,
+			);
+			core.jr_update(dt);
+			t += dt;
+			const count = core.jr_event_count();
+			if (!count) return;
+			const ev = new Float32Array(
+				core.memory.buffer,
+				core.jr_events_ptr(),
+				count * 4,
+			);
+			for (let i = 0; i < count; i++)
+				onEvent(
+					EVENT_NAMES[ev[i * 4]],
+					ev[i * 4 + 1],
+					ev[i * 4 + 2],
+					ev[i * 4 + 3],
+				);
+		},
+	};
+}

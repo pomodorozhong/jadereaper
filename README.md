@@ -81,6 +81,7 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/input.js` | Keyboard and gamepad |
 | `src/audio.js` | Synthesized sound effects (no audio files), played from the recipes in `content/game.json` |
 | `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes |
+| `src/stage.js` | The sound gallery's scenes, replayed by the core (`core/src/stage.rs`) |
 | `src/ui.js` | Screens, HUD, menu focus |
 | `src/save.js` | Records and settings in localStorage |
 | `src/data.js` | State indices and button bits, and the generated tables from `src/content.js` |

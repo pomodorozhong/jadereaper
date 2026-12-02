@@ -83,6 +83,21 @@ export async function renderSound(recipe, sampleRate = 44100) {
 	return { samples: buf.getChannelData(0), sampleRate };
 }
 
+/** A recipe with every time in it multiplied by `k`: the same sound, slower, at the same pitch. */
+function stretched(recipe, k) {
+	if (!recipe) return recipe;
+	return {
+		...recipe,
+		gap: recipe.gap * k,
+		layers: recipe.layers.map((l) => ({
+			...l,
+			delay: l.delay * k,
+			attack: l.attack * k,
+			dur: l.dur * k,
+		})),
+	};
+}
+
 export function createAudio() {
 	let ctx = null;
 	let master = null;
@@ -115,10 +130,12 @@ export function createAudio() {
 	/**
 	 * Play a sound by event id or name. Returns the audio clock time it starts at, or null when it did not play:
 	 * no sound by that name, audio not unlocked or muted, or the same sound played less than its `gap` ago.
+	 * `stretch` above 1 plays it slower (every time in it longer) at the same pitch, for a slowed-down scene.
 	 */
-	function play(id) {
+	function play(id, { stretch = 1 } = {}) {
 		const name = typeof id === "number" ? EVENT_NAMES[id] : id;
-		const recipe = sounds[name];
+		const recipe =
+			stretch === 1 ? sounds[name] : stretched(sounds[name], stretch);
 		if (!ctx || muted || ctx.state !== "running" || !recipe) return null;
 		const now = ctx.currentTime;
 		if (now - (lastPlayed[name] ?? -1) < recipe.gap) return null;

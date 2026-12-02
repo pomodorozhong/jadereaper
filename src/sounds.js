@@ -1,9 +1,10 @@
-// The sound gallery (?sounds): every sound recipe from content/game.json with a play button and sliders, and a
-// strip that draws the sound as it plays: the waveform, each layer's envelope and a spectrogram, under one time
-// ruler with a moving playhead. Tuned recipes are kept in this browser with the ?debug values (key "sounds"),
+// The sound gallery (?sounds): every sound recipe from content/game.json with a play button and sliders, a scene
+// from the game replayed on a loop with the sound in sync (src/stage.js), and a strip that draws the sound as it
+// plays: the waveform, each layer's envelope and a spectrogram, under one time ruler with a moving playhead. Tuned recipes are kept in this browser with the ?debug values (key "sounds"),
 // so ?debug plays them in the game; "Copy values" gives a "sounds" list to paste into content/game.json.
 import { renderSound, soundLength } from "./audio.js";
 import { SOUNDS } from "./content.js";
+import { createStage, SCENES, sceneFor } from "./stage.js";
 
 /** Slider ranges per layer field: [min, max, step]. Frequencies use a log slider (see `logField`). */
 const FIELDS = {
@@ -52,6 +53,8 @@ const LAYER_DEFAULTS = {
 const LAYER_COLORS = ["#2f6b5a", "#b5402a", "#c28a2c", "#3e4f86", "#7a4b8c"];
 const INK = "#2b2622";
 const FAINT = "#b9ae95";
+/** Scene speeds. Below 1 the sounds are stretched to match (longer, same pitch). */
+const SPEEDS = [1, 0.5, 0.25];
 /** Burst: how many plays, and the time between them in seconds. */
 const BURST = { count: 10, every: 0.025 };
 
@@ -125,7 +128,11 @@ function spectrum(x, start, n) {
 	return mag;
 }
 
-export function addSoundGallery(audio, store) {
+/**
+ * `store` loads and saves the ?debug values; `game` is the core, the game's canvas, and `showEvent(name, x, y,
+ * value)`, which floats the game's damage numbers and reaction names for a scene's events.
+ */
+export function addSoundGallery(audio, store, game) {
 	const saved = store.load().sounds ?? {};
 	/** The recipes being tuned, by name. */
 	const recipes = {};
@@ -138,12 +145,18 @@ export function addSoundGallery(audio, store) {
 	let current = names[0];
 	/** The latest render of the current sound, for drawing; null while it renders. */
 	let render = null;
+	/** The latest play of the selected sound: audio clock start, name, and how much it was stretched. */
 	let playStart = null;
 	let burstNote = "";
+	/** The scene: which one ("auto" follows the selected sound), its speed, paused, and whether its other sounds play. */
+	const view = { scene: "auto", speed: 1, paused: false, others: true };
+	const stage = createStage(game.core, onSceneEvent);
 	const checked = new Set();
 
 	const style = document.createElement("style");
-	style.textContent = `.screen, #hud, #numbers { display: none !important; }
+	style.textContent = `.screen, #hud { display: none !important; }
+	#numbers { z-index: 60; }
+	#game { right: auto !important; bottom: auto !important; z-index: 55; border-radius: 4px; }
 	#snd { position: fixed; inset: 12px; z-index: 50; display: grid; grid-template-columns: 11em 1fr; gap: 10px;
 	  font: 12px system-ui, sans-serif; color: ${INK}; }
 	#snd .snd-card { background: #fffdf6ee; border: 1px solid ${FAINT}; border-radius: 6px; padding: 6px 10px; }
@@ -155,7 +168,9 @@ export function addSoundGallery(audio, store) {
 	#sndList label.sel { background: #2f6b5a22; font-weight: 600; }
 	#sndList .tuned::after { content: " •"; color: #b5402a; }
 	#sndMain { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow: auto; }
-	#sndStrip { width: 100%; height: 300px; display: block; }
+	#sndStrip { width: 100%; height: 260px; display: block; }
+	#sndScene { height: max(220px, 36vh); }
+	#sndSceneBar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
 	#sndLayers { display: grid; grid-template-columns: repeat(auto-fill, minmax(20em, 1fr)); gap: 8px; }
 	#sndLayers .row { display: grid; grid-template-columns: 5.5em 1fr 4em; gap: 6px; align-items: center; }
 	#sndLayers output, #sndTop output { font-variant-numeric: tabular-nums; color: ${INK}; opacity: 1; }
@@ -169,6 +184,7 @@ export function addSoundGallery(audio, store) {
 	root.innerHTML = `<div class="snd-card" id="sndList" aria-label="Sounds"></div>
 	<div id="sndMain">
 	  <div class="snd-card" id="sndTop"></div>
+	  <div class="snd-card"><div id="sndSceneBar"></div><div id="sndScene"></div></div>
 	  <div class="snd-card"><canvas id="sndStrip"></canvas></div>
 	  <div id="sndLayers"></div>
 	</div>`;
@@ -179,6 +195,8 @@ export function addSoundGallery(audio, store) {
 	const top = root.querySelector("#sndTop");
 	const layersBox = root.querySelector("#sndLayers");
 	const canvas = root.querySelector("#sndStrip");
+	const sceneBar = root.querySelector("#sndSceneBar");
+	const sceneBox = root.querySelector("#sndScene");
 
 	const save = () => {
 		const tuned = Object.fromEntries(
@@ -235,7 +253,70 @@ export function addSoundGallery(audio, store) {
 		burstNote = "";
 		buildTop();
 		buildLayers();
+		buildScene();
 		refresh();
+	}
+
+	/** The scene shown: the chosen one, or with "auto" the first that shows the selected sound. */
+	const sceneName = () =>
+		view.scene === "auto" ? sceneFor(current) : view.scene;
+
+	/** A scene's event: play its sound (stretched to the scene's speed), and float the game's numbers. */
+	function onSceneEvent(name, x, y, value) {
+		game.showEvent(name, x, y, value);
+		if (!name || (name !== current && !view.others)) return;
+		const stretch = 1 / view.speed;
+		const t = audio.play(name, { stretch });
+		if (t !== null && name === current) playStart = { t, name, stretch };
+	}
+
+	function buildScene() {
+		const name = sceneName();
+		stage.set(name);
+		const auto = sceneFor(current);
+		sceneBar.innerHTML = `<b>Scene</b>
+		<select id="sndScenePick" title="The moment replayed with the sound">
+		  <option value="auto">${auto ? `Auto: ${SCENES[auto].label}` : "Auto: none shows this sound"}</option>
+		  ${Object.entries(SCENES)
+				.map(
+					([n, sc]) =>
+						`<option value="${n}" ${view.scene === n ? "selected" : ""}>${sc.label}</option>`,
+				)
+				.join("")}
+		</select>
+		<span>${SPEEDS.map((v) => `<button type="button" data-speed="${v}" class="${v === view.speed ? "on" : ""}" title="Run the scene at ${v * 100}% speed; sounds stretch to match">${v === 1 ? "1×" : v === 0.5 ? "½×" : "¼×"}</button>`).join(" ")}</span>
+		<button type="button" id="sndPause">${view.paused ? "▶ Run scene" : "❚❚ Pause scene"}</button>
+		<button type="button" id="sndRestart" title="Start the scene again">↺ Restart</button>
+		<label title="Also play the scene's other sounds, not only the selected one"><input type="checkbox" id="sndOthers" ${view.others ? "checked" : ""}> other sounds</label>
+		<span style="color:#7a6f5c">${name ? "" : "No scene shows this sound yet; the player just stands there."}</span>`;
+		sceneBar.querySelector("#sndScenePick").onchange = (e) => {
+			view.scene = e.target.value;
+			buildScene();
+		};
+		for (const b of sceneBar.querySelectorAll("[data-speed]"))
+			b.onclick = () => {
+				view.speed = +b.dataset.speed;
+				buildScene();
+			};
+		sceneBar.querySelector("#sndPause").onclick = () => {
+			view.paused = !view.paused;
+			buildScene();
+		};
+		sceneBar.querySelector("#sndRestart").onclick = () => stage.restart();
+		sceneBar.querySelector("#sndOthers").onchange = (e) => {
+			view.others = e.target.checked;
+		};
+		audio.unlock();
+	}
+
+	/** Lay the game's canvas over the scene's box, which moves when the page scrolls or resizes. */
+	function placeCanvas() {
+		const r = sceneBox.getBoundingClientRect();
+		const c = game.canvas.style;
+		c.left = `${r.left}px`;
+		c.top = `${r.top}px`;
+		c.width = `${r.width}px`;
+		c.height = `${r.height}px`;
 	}
 
 	async function play() {
@@ -457,7 +538,7 @@ export function addSoundGallery(audio, store) {
 		const { x, span, top, bottom } = layout;
 		const now = audio.now();
 		if (playStart && playStart.name === current && now !== null) {
-			const t = now - playStart.t;
+			const t = (now - playStart.t) / (playStart.stretch ?? 1);
 			if (t >= 0 && t <= span) {
 				g.strokeStyle = "#b5402a";
 				g.lineWidth = 2;
@@ -678,8 +759,20 @@ export function addSoundGallery(audio, store) {
 	buildList();
 	select(current);
 
-	/** Call every frame: redraws the strip (the playhead moves while a sound plays). */
-	return function tick() {
+	/**
+	 * Call every frame with its length in seconds: runs the scene and redraws the strip (the playhead moves while a
+	 * sound plays). Returns true, since the scene drives the core; the frame loop leaves it alone.
+	 */
+	let started = false;
+	return function tick(dt) {
+		// The title screen resets the core after this page is set up, so the scene starts on the first frame.
+		if (!started) {
+			started = true;
+			stage.restart();
+		}
+		placeCanvas();
+		if (!view.paused) stage.step(dt * view.speed);
 		draw();
+		return true;
 	};
 }
