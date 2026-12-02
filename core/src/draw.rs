@@ -287,6 +287,7 @@ impl Game {
                 [c[0], c[1], c[2], 0.5],
             );
         }
+        self.draw_puddles();
         for i in 0..self.hazards.len() {
             let h = self.hazards[i];
             if h.rehit > 0.0 {
@@ -359,7 +360,8 @@ impl Game {
                     P_BLOT,
                     0.0,
                     0.77,
-                    [0.20, 0.18, 0.22, 1.0],
+                    // The ooze's image is dyed by this colour, so the shot stays plain paper.
+                    [0.965, 0.94, 0.875, 1.0],
                 );
             }
         }
@@ -1034,7 +1036,7 @@ impl Game {
                 alpha,
                 seed: 0.37,
                 swing,
-                tint: None,
+                tint: self.poison_look(),
                 sheet: Sheet {
                     turn: flip,
                     ..Sheet::FLAT

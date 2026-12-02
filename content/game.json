@@ -1,10 +1,10 @@
 {
   "parts": [
     { "name": "ellipse", "id": 0 },
-    { "name": "player_body", "id": 1 },
+    { "name": "player_body", "id": 1, "dyed": true },
     { "name": "player_head", "id": 2 },
-    { "name": "scythe", "id": 3 },
-    { "name": "blot", "id": 4 },
+    { "name": "scythe", "id": 3, "dyed": true },
+    { "name": "blot", "id": 4, "dyed": true },
     { "name": "wisp", "id": 5 },
     { "name": "brute", "id": 6 },
     { "name": "gem", "id": 7 },
@@ -43,19 +43,19 @@
     { "name": "shard", "id": 40 }
   ],
 
-  "events": ["hit", "kill", "pickup", "levelup", "hurt", "slash", "shoot", "pulse", "death", "heal", "elite", "strike", "clear", "win", "enrage", "boss_down", "grab", "stance", "finisher", "reaction"],
+  "events": ["hit", "kill", "pickup", "levelup", "hurt", "slash", "shoot", "pulse", "death", "heal", "elite", "strike", "clear", "win", "enrage", "boss_down", "grab", "stance", "finisher", "reaction", "poison"],
 
   "rigs": [
     { "name": "player",
       "parts": [
-        { "part": "scythe", "x": -15, "y": -46, "hw": 20, "hh": 34, "rot": -0.45, "color": [0.36, 0.66, 0.52], "held": true },
-        { "part": "player_body", "x": 0, "y": -40, "hw": 40, "hh": 40, "rot": 0, "color": [0.20, 0.42, 0.36], "held": false },
+        { "part": "scythe", "x": -15, "y": -46, "hw": 20, "hh": 34, "rot": -0.45, "color": [1, 1, 1], "held": true },
+        { "part": "player_body", "x": 0, "y": -40, "hw": 40, "hh": 40, "rot": 0, "color": [1, 1, 1], "held": false },
         { "part": "player_head", "x": 2, "y": -60, "hw": 15, "hh": 15, "rot": 0, "color": [0.15, 0.33, 0.29], "held": false }
       ],
       "windup": { "dx": -4, "dy": 0, "tilt": -0.12, "sx": 1.05, "sy": 0.95 }, "attack": { "dx": 6, "dy": 0, "tilt": 0.15, "sx": 0.95, "sy": 1.05 }, "hurt": { "dx": -6, "dy": -2, "tilt": -0.3, "sx": 1.1, "sy": 0.9 }, "roll": { "dx": 0, "dy": -6, "tilt": 0, "sx": 0.75, "sy": 0.75 },
       "sheet": { "aim": 0.7, "charge": 0.35, "tremble": 0.05, "strike": -0.3, "sag": -0.25, "sag_bend": 0.5, "pop": 6, "grab": 1.45, "shake": 0.12, "roll": 1, "bob": 3, "sway": 0.15, "flex": 0.6, "walk_curl": 0.12 } },
     { "name": "blot",
-      "parts": [{ "part": "blot", "x": 0, "y": -24, "hw": 24, "hh": 24, "rot": 0, "color": [0.33, 0.31, 0.30], "held": false }],
+      "parts": [{ "part": "blot", "x": 0, "y": -24, "hw": 24, "hh": 24, "rot": 0, "color": [0.70, 0.55, 0.84], "held": false }],
       "windup": { "dx": -3, "dy": -4, "tilt": -0.25, "sx": 1.12, "sy": 0.88 }, "attack": { "dx": 4, "dy": 0, "tilt": 0.3, "sx": 0.9, "sy": 1.1 }, "hurt": { "dx": -4, "dy": 0, "tilt": -0.35, "sx": 1.15, "sy": 0.85 }, "roll": { "dx": 0, "dy": 0, "tilt": 0, "sx": 1, "sy": 1 },
       "sheet": { "aim": 0.6, "charge": 0.4, "tremble": 0.05, "strike": -0.35, "sag": -0.25, "sag_bend": 0.5, "pop": 6, "grab": 1.45, "shake": 0.12, "roll": 0, "bob": 2, "sway": 0.12, "flex": 0.7, "walk_curl": 0.2 } },
     { "name": "wisp",

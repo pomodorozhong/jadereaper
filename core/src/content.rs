@@ -78,6 +78,7 @@ pub const EV_GRAB: f32 = 17.0;
 pub const EV_STANCE: f32 = 18.0;
 pub const EV_FINISHER: f32 = 19.0;
 pub const EV_REACTION: f32 = 20.0;
+pub const EV_POISON: f32 = 21.0;
 
 // rigs
 pub const RG_PLAYER: usize = 0;
@@ -90,9 +91,9 @@ pub const RG_DRAGON: usize = 6;
 pub const N_RIGS: usize = 7;
 pub const RIGS: [Rig; 7] = [
     // player
-    Rig { parts: &[RigPart { part: P_SCYTHE, x: -15.0, y: -46.0, hw: 20.0, hh: 34.0, rot: -0.45, color: [0.36, 0.66, 0.52], held: true }, RigPart { part: P_PLAYER_BODY, x: 0.0, y: -40.0, hw: 40.0, hh: 40.0, rot: 0.0, color: [0.2, 0.42, 0.36], held: false }, RigPart { part: P_PLAYER_HEAD, x: 2.0, y: -60.0, hw: 15.0, hh: 15.0, rot: 0.0, color: [0.15, 0.33, 0.29], held: false }], windup: Pose { dx: -4.0, dy: 0.0, tilt: -0.12, sx: 1.05, sy: 0.95 }, attack: Pose { dx: 6.0, dy: 0.0, tilt: 0.15, sx: 0.95, sy: 1.05 }, hurt: Pose { dx: -6.0, dy: -2.0, tilt: -0.3, sx: 1.1, sy: 0.9 }, roll: Pose { dx: 0.0, dy: -6.0, tilt: 0.0, sx: 0.75, sy: 0.75 }, sheet: SheetPose { aim: 0.7, charge: 0.35, tremble: 0.05, strike: -0.3, sag: -0.25, sag_bend: 0.5, pop: 6.0, grab: 1.45, shake: 0.12, roll: 1.0, bob: 3.0, sway: 0.15, flex: 0.6, walk_curl: 0.12 } },
+    Rig { parts: &[RigPart { part: P_SCYTHE, x: -15.0, y: -46.0, hw: 20.0, hh: 34.0, rot: -0.45, color: [1.0, 1.0, 1.0], held: true }, RigPart { part: P_PLAYER_BODY, x: 0.0, y: -40.0, hw: 40.0, hh: 40.0, rot: 0.0, color: [1.0, 1.0, 1.0], held: false }, RigPart { part: P_PLAYER_HEAD, x: 2.0, y: -60.0, hw: 15.0, hh: 15.0, rot: 0.0, color: [0.15, 0.33, 0.29], held: false }], windup: Pose { dx: -4.0, dy: 0.0, tilt: -0.12, sx: 1.05, sy: 0.95 }, attack: Pose { dx: 6.0, dy: 0.0, tilt: 0.15, sx: 0.95, sy: 1.05 }, hurt: Pose { dx: -6.0, dy: -2.0, tilt: -0.3, sx: 1.1, sy: 0.9 }, roll: Pose { dx: 0.0, dy: -6.0, tilt: 0.0, sx: 0.75, sy: 0.75 }, sheet: SheetPose { aim: 0.7, charge: 0.35, tremble: 0.05, strike: -0.3, sag: -0.25, sag_bend: 0.5, pop: 6.0, grab: 1.45, shake: 0.12, roll: 1.0, bob: 3.0, sway: 0.15, flex: 0.6, walk_curl: 0.12 } },
     // blot
-    Rig { parts: &[RigPart { part: P_BLOT, x: 0.0, y: -24.0, hw: 24.0, hh: 24.0, rot: 0.0, color: [0.33, 0.31, 0.3], held: false }], windup: Pose { dx: -3.0, dy: -4.0, tilt: -0.25, sx: 1.12, sy: 0.88 }, attack: Pose { dx: 4.0, dy: 0.0, tilt: 0.3, sx: 0.9, sy: 1.1 }, hurt: Pose { dx: -4.0, dy: 0.0, tilt: -0.35, sx: 1.15, sy: 0.85 }, roll: Pose { dx: 0.0, dy: 0.0, tilt: 0.0, sx: 1.0, sy: 1.0 }, sheet: SheetPose { aim: 0.6, charge: 0.4, tremble: 0.05, strike: -0.35, sag: -0.25, sag_bend: 0.5, pop: 6.0, grab: 1.45, shake: 0.12, roll: 0.0, bob: 2.0, sway: 0.12, flex: 0.7, walk_curl: 0.2 } },
+    Rig { parts: &[RigPart { part: P_BLOT, x: 0.0, y: -24.0, hw: 24.0, hh: 24.0, rot: 0.0, color: [0.7, 0.55, 0.84], held: false }], windup: Pose { dx: -3.0, dy: -4.0, tilt: -0.25, sx: 1.12, sy: 0.88 }, attack: Pose { dx: 4.0, dy: 0.0, tilt: 0.3, sx: 0.9, sy: 1.1 }, hurt: Pose { dx: -4.0, dy: 0.0, tilt: -0.35, sx: 1.15, sy: 0.85 }, roll: Pose { dx: 0.0, dy: 0.0, tilt: 0.0, sx: 1.0, sy: 1.0 }, sheet: SheetPose { aim: 0.6, charge: 0.4, tremble: 0.05, strike: -0.35, sag: -0.25, sag_bend: 0.5, pop: 6.0, grab: 1.45, shake: 0.12, roll: 0.0, bob: 2.0, sway: 0.12, flex: 0.7, walk_curl: 0.2 } },
     // wisp
     Rig { parts: &[RigPart { part: P_WISP, x: 0.0, y: -26.0, hw: 25.0, hh: 21.0, rot: 0.0, color: [0.36, 0.4, 0.56], held: false }], windup: Pose { dx: -3.0, dy: -8.0, tilt: -0.2, sx: 0.85, sy: 1.15 }, attack: Pose { dx: 4.0, dy: 4.0, tilt: 0.25, sx: 1.2, sy: 0.85 }, hurt: Pose { dx: -2.0, dy: 0.0, tilt: -0.4, sx: 0.8, sy: 1.1 }, roll: Pose { dx: 0.0, dy: 0.0, tilt: 0.0, sx: 1.0, sy: 1.0 }, sheet: SheetPose { aim: 0.8, charge: 0.3, tremble: 0.05, strike: -0.25, sag: -0.25, sag_bend: 0.5, pop: 6.0, grab: 1.45, shake: 0.12, roll: 0.0, bob: 4.0, sway: 0.2, flex: 0.75, walk_curl: 0.25 } },
     // brute

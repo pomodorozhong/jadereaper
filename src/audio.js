@@ -187,6 +187,11 @@ export function createAudio() {
 				});
 			});
 		},
+		[EVENT.POISON]: () => {
+			// A soft wet blip: standing in an ooze's puddle.
+			tone({ dur: 0.14, f0: 320, f1: 190, gain: 0.12 });
+			noise({ dur: 0.1, f0: 500, f1: 300, q: 3, gain: 0.12 });
+		},
 		[EVENT.HEAL]: () => {
 			tone({ dur: 0.25, f0: 660, f1: 990, gain: 0.25 });
 		},

@@ -540,7 +540,8 @@ fn fs(i: VOut) -> @location(0) vec4f {
     // Image override from the atlas.
     let t = img(rect, p / h * 0.5 + 0.5);
     fill = t.a;
-    col = t.rgb;
+    // A dyed image (the ooze) is coloured in: its white shows the part's colour, its ink stays ink.
+    col = select(t.rgb, t.rgb * i.color.rgb, isDyed(part));
     if (!flat_part) {
       margin = paperCover(slot, part, p, h, seed);
       ink = smoothstep(0.3, 0.12, luma(t.rgb)) * t.a;

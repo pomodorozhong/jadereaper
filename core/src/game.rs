@@ -70,6 +70,8 @@ pub struct Enemy {
     pub hit: crate::anim::Hit,
     /// The spin hits put on its sheet; it cannot move or act while this is locked.
     pub twist: crate::twist::Twist,
+    /// An ooze's distance moved since its last poison puddle (see `poison.rs`).
+    pub trail: f32,
 }
 
 /// An enemy's attack cycle.
@@ -253,6 +255,12 @@ pub struct Game {
     pub shots: Vec<Shot>,
     pub orbit: Option<Orbit>,
     pub hazards: Vec<Hazard>,
+    /// Poison puddles left by oozes, and the time before one can bite the player again.
+    pub puddles: Vec<crate::poison::Puddle>,
+    pub poison_cool: f32,
+    /// How purple the poisoned player is (0 to 1), and the time to their next rising bubble.
+    pub poison_tint: f32,
+    pub bubble_t: f32,
     /// The shortest warning any hit on the player has had, for tests.
     pub min_warned: f32,
     pub fx: Vec<Fx>,
@@ -362,6 +370,10 @@ impl Game {
             shots: Vec::with_capacity(MAX_SHOTS),
             orbit: None,
             hazards: Vec::with_capacity(64),
+            puddles: Vec::with_capacity(crate::poison::MAX_PUDDLES),
+            poison_cool: 0.0,
+            poison_tint: 0.0,
+            bubble_t: 0.0,
             min_warned: f32::INFINITY,
             fx: Vec::with_capacity(MAX_FX),
             corpses: Vec::with_capacity(16),
@@ -537,6 +549,7 @@ impl Game {
         self.separate();
         self.keep_inside();
         self.move_hazards(dt);
+        self.move_puddles(dt);
         self.move_shots(dt);
         self.move_elements(dt);
         self.reap();
