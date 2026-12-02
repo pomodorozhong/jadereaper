@@ -31,6 +31,7 @@ pub mod reactions;
 pub mod rigs;
 pub mod rooms;
 pub mod skills;
+pub mod stage;
 pub mod twist;
 
 use game::Game;
@@ -79,6 +80,32 @@ pub extern "C" fn jr_start(seed: u32) {
 #[no_mangle]
 pub extern "C" fn jr_enter_room(room: u32) {
     g().enter_room((room as usize).min(defs::N_ROOMS - 1));
+}
+
+/// The sound gallery's stage (`stage.rs`): reset, then an empty scene in the first room with no waves.
+#[no_mangle]
+pub extern "C" fn jr_stage_begin(seed: u32) {
+    jr_reset(seed);
+    g().stage_begin();
+}
+
+/// Put an enemy of `kind` at `(dx, dy)` from the player; `hp` above 0 replaces its health, and a `calm` one never
+/// attacks. Returns its index, or -1.
+#[no_mangle]
+pub extern "C" fn jr_stage_enemy(kind: u32, dx: f32, dy: f32, hp: f32, calm: u32) -> i32 {
+    g().stage_enemy(kind.min(255) as u8, dx, dy, hp, calm != 0)
+}
+
+/// Set the player's health in a stage scene.
+#[no_mangle]
+pub extern "C" fn jr_stage_player_hp(hp: f32) {
+    g().stage_player_hp(hp);
+}
+
+/// Put a poison puddle at `(dx, dy)` from the player in a stage scene.
+#[no_mangle]
+pub extern "C" fn jr_stage_puddle(dx: f32, dy: f32) {
+    g().stage_puddle(dx, dy);
 }
 
 /// Visible area in world units (full width and height).

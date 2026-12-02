@@ -1,5 +1,5 @@
 // Content generator: reads content/game.json, the one file that defines the game's parts, events, enemy kinds,
-// skills and moves, checks it, and writes the tables and ids for each side of the game:
+// skills, moves and sounds, checks it, and writes the tables and ids for each side of the game:
 //
 //   core/src/content.rs   Rust consts and tables for the simulation
 //   src/content.js        the same ids and tables for the host and UI
@@ -66,6 +66,122 @@ const TARGETS = {
 	character: "Target::Character",
 	roll: "Target::Roll",
 };
+
+/**
+ * Sounds (the "sounds" list) are only read by the host (src/audio.js), so they go to src/content.js alone. Each is
+ * named after an event, or one of UI_SOUNDS for the menus, and is a few layers played together: filtered noise
+ * (paper and ink) or a tone (jade). `gap` is the shortest time between two plays; `pitch`, when given, is a list
+ * of frequency multipliers stepped through one per play (the pickup's rising scale).
+ */
+const UI_SOUNDS = ["ui", "confirm"];
+const SOUND_FIELDS = ["name", "gap", "pitch", "layers"];
+/** Each layer's fields and the value used when one is left out. */
+const LAYER_FIELDS = {
+	noise: {
+		filter: "bandpass",
+		delay: 0,
+		attack: 0,
+		dur: null,
+		f0: null,
+		f1: null,
+		q: 1,
+		gain: null,
+	},
+	tone: {
+		wave: "sine",
+		delay: 0,
+		attack: 0.008,
+		dur: null,
+		f0: null,
+		f1: null,
+		gain: null,
+	},
+};
+const LAYER_CHOICES = {
+	filter: ["bandpass", "lowpass", "highpass"],
+	wave: ["sine", "triangle", "sawtooth", "square"],
+};
+
+/** A layer with every field filled in; f1 defaults to f0 (no sweep). */
+function fullLayer(layer) {
+	const out = { kind: layer.kind };
+	for (const [k, fallback] of Object.entries(LAYER_FIELDS[layer.kind]))
+		out[k] = layer[k] ?? (k === "f1" ? layer.f0 : fallback);
+	return out;
+}
+
+function validateSounds(sounds, events, problems) {
+	if (sounds === undefined) return;
+	if (!Array.isArray(sounds)) {
+		problems.push('"sounds" should be a list');
+		return;
+	}
+	const allowed = new Set([...events, ...UI_SOUNDS]);
+	const seen = new Set();
+	for (const [i, s] of sounds.entries()) {
+		const where = `sounds: "${s?.name ?? i}"`;
+		if (!allowed.has(s?.name)) {
+			problems.push(
+				`sounds[${i}]: name should be an event or one of ${UI_SOUNDS.join(", ")}, got ${JSON.stringify(s?.name)}`,
+			);
+			continue;
+		}
+		if (seen.has(s.name)) problems.push(`sounds: duplicate name "${s.name}"`);
+		seen.add(s.name);
+		for (const k of Object.keys(s))
+			if (!SOUND_FIELDS.includes(k))
+				problems.push(`${where} has unknown field "${k}"`);
+		if (s.gap !== undefined && !(isNum(s.gap) && s.gap >= 0))
+			problems.push(`${where}: "gap" should be a number of seconds, 0 or more`);
+		if (
+			s.pitch !== undefined &&
+			!(
+				Array.isArray(s.pitch) &&
+				s.pitch.length > 0 &&
+				s.pitch.every((x) => isNum(x) && x > 0)
+			)
+		)
+			problems.push(`${where}: "pitch" should be a list of numbers above 0`);
+		if (!Array.isArray(s.layers) || s.layers.length === 0) {
+			problems.push(`${where} needs a "layers" list with at least one layer`);
+			continue;
+		}
+		for (const [j, layer] of s.layers.entries()) {
+			const at = `${where} layer ${j}`;
+			const fields = LAYER_FIELDS[layer?.kind];
+			if (!fields) {
+				problems.push(`${at}: "kind" should be "noise" or "tone"`);
+				continue;
+			}
+			for (const k of Object.keys(layer))
+				if (k !== "kind" && !(k in fields))
+					problems.push(`${at} has unknown field "${k}"`);
+			for (const [k, fallback] of Object.entries(fields)) {
+				const v = layer[k];
+				if (v === undefined) {
+					if (fallback === null && k !== "f1")
+						problems.push(`${at} is missing "${k}"`);
+					continue;
+				}
+				if (k in LAYER_CHOICES) {
+					if (!LAYER_CHOICES[k].includes(v))
+						problems.push(
+							`${at}: "${k}" should be one of ${LAYER_CHOICES[k].join(", ")}, got ${JSON.stringify(v)}`,
+						);
+				} else if (
+					!isNum(v) ||
+					v < 0 ||
+					(v === 0 && ["dur", "f0", "f1", "q"].includes(k))
+				)
+					problems.push(
+						`${at}: "${k}" should be a number above 0, got ${JSON.stringify(v)}`,
+					);
+			}
+			if (isNum(layer.attack) && isNum(layer.dur) && layer.attack >= layer.dur)
+				problems.push(`${at}: "attack" should be shorter than "dur"`);
+		}
+	}
+}
 
 /**
  * The tables in game.json besides parts and events. `fields` maps each field to its type, or to [type, default]
@@ -233,7 +349,7 @@ export function validate(content) {
 			problems.push(`missing the "${key}" list`);
 	}
 	const extra = Object.keys(content ?? {}).filter(
-		(k) => !["parts", "events", ...Object.keys(TABLES)].includes(k),
+		(k) => !["parts", "events", "sounds", ...Object.keys(TABLES)].includes(k),
 	);
 	for (const k of extra) problems.push(`unknown top-level list "${k}"`);
 	if (problems.length) return problems;
@@ -253,6 +369,7 @@ export function validate(content) {
 				problems.push(`parts: "${p.name}" has unknown field "${k}"`);
 	}
 	unique("events", content.events, null);
+	validateSounds(content.sounds, content.events, problems);
 	for (const table of Object.keys(TABLES)) unique(table, content[table]);
 
 	for (const [table, def] of Object.entries(TABLES)) {
@@ -551,6 +668,25 @@ export function generate(content) {
 			)};`,
 		);
 	}
+
+	js.push(
+		"",
+		"/** Sound recipes by name (an event's name, or ui and confirm), played by src/audio.js. Every layer field is filled in. */",
+		`export const SOUNDS = ${JSON.stringify(
+			Object.fromEntries(
+				(content.sounds ?? []).map((s) => [
+					s.name,
+					{
+						gap: s.gap ?? 0.02,
+						...(s.pitch ? { pitch: s.pitch } : {}),
+						layers: s.layers.map(fullLayer),
+					},
+				]),
+			),
+			null,
+			2,
+		)};`,
+	);
 
 	// WGSL.
 	const wgsl = [HEADER("//"), "// Part ids."];

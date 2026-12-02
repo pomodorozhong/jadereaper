@@ -19,6 +19,8 @@ import { pickLang, setLang, getLang, nextLang } from "./i18n.js";
 import { BAKE, SIZE, SIZE_ORDER } from "./characters.js";
 import { RIGS, SHEET_KEYS } from "./content.js";
 import { addGallery } from "./gallery.js";
+import { addSoundGallery } from "./sounds.js";
+import { SCENE_ZOOM } from "./stage.js";
 
 /** Each monster's waddle: how far it tilts each way (degrees) and how often it changes pose (per second).
  * Tuned by the maintainer. Mirrors KINDS in core/src/defs.rs, which the core starts from; the ?debug panel sends
@@ -124,8 +126,9 @@ const POSE_SLIDERS = {
 /** The rigs with 3D poses: the player and the four small enemy kinds. */
 const POSE_RIGS = RIGS.filter((r) => r.sheet);
 
-/** Where the ?debug and ?gallery panels keep tuned values in this browser, so they carry across reloads and
- * between the gallery and the game. "Reset all" clears it; "Copy values" is how values become the defaults. */
+/** Where the ?debug, ?gallery and ?sounds panels keep tuned values in this browser, so they carry across reloads
+ * and between the galleries and the game. "Reset all" clears it; "Copy values" is how values become the defaults.
+ * Each panel saves its own keys and keeps the others' ("sounds" belongs to ?sounds). */
 const DEBUG_STORE = "jadereaper.debug";
 function loadDebugValues() {
 	try {
@@ -240,6 +243,7 @@ function addDebugPanel(renderer, core) {
 	panel.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px"><b>Debug</b><span>
     <label title="Spin every puppet in 3D: turn, lean, lift and bend, to check the paper sheets"><input type="checkbox" id="dbgSpin"> Spin puppets</label>
     <button type="button" id="dbgGallery" title="Open the pose gallery; tuned values carry over" style="${btn}">Gallery</button>
+    <button type="button" id="dbgSounds" title="Open the sound gallery; tuned sounds play in ?debug" style="${btn}">Sounds</button>
     <button type="button" id="dbgCopy" title="Copy the current values as JSON" style="${btn}">Copy values</button>
     <button type="button" id="dbgResetAll" title="Back to the defaults, and forget the values saved in this browser" style="${btn}">Reset all</button>
     <button type="button" id="dbgFold" style="${btn}">Hide</button></span></div>
@@ -252,6 +256,7 @@ function addDebugPanel(renderer, core) {
 	let poses = null;
 	const store = () =>
 		saveDebugValues({
+			...loadDebugValues(),
 			bake: BAKE,
 			look: LOOK,
 			size: SIZE,
@@ -319,6 +324,9 @@ function addDebugPanel(renderer, core) {
 	panel.querySelector("#dbgGallery").onclick = () => {
 		location.search = "?gallery";
 	};
+	panel.querySelector("#dbgSounds").onclick = () => {
+		location.search = "?sounds";
+	};
 	panel.querySelector("#dbgSpin").onchange = (e) =>
 		core.jr_set_debug_spin(e.target.checked ? 1 : 0);
 	panel.querySelector("#dbgCopy").onclick = () =>
@@ -384,7 +392,25 @@ async function boot() {
 	// ?gallery shows every rig in every pose instead of the game, with the ?debug panel to tune them.
 	const params = new URLSearchParams(location.search);
 	const gallery = params.has("gallery") ? addGallery(core, canvas) : null;
-	if (params.has("debug") || gallery) addDebugPanel(renderer, core);
+	if (params.has("debug") || gallery) {
+		addDebugPanel(renderer, core);
+		// Sounds tuned in ?sounds play in the game here; the plain game always uses content/game.json.
+		for (const [name, recipe] of Object.entries(loadDebugValues().sounds ?? {}))
+			audio.setSound(name, recipe);
+	}
+	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.
+	const sounds = params.has("sounds")
+		? addSoundGallery(
+				audio,
+				{ load: loadDebugValues, save: saveDebugValues },
+				{
+					core,
+					canvas,
+					showEvent: (name, x, y, value) =>
+						floatEvent(EVENT[name?.toUpperCase()], x, y, value),
+				},
+			)
+		: null;
 
 	const seed = () => (Math.random() * 0xffffffff) >>> 0;
 	// Views are rebuilt on every read because wasm memory can grow and detach them.
@@ -623,18 +649,38 @@ async function boot() {
 	}
 
 	let last = performance.now();
+	/** The view of the latest frame, in world units. */
+	let lastView = null;
+
+	/** Float a hit's damage number or a reaction's name over the spot where it happened (world units). */
+	function floatEvent(type, x, y, value) {
+		if ((type !== EVENT.HIT && type !== EVENT.REACTION) || !lastView) return;
+		const s = readState();
+		const r = canvas.getBoundingClientRect();
+		// Lift the number from the ground point to about chest height.
+		const sx = r.left + ((x - s[STATE.CAM_X]) / lastView.w + 0.5) * r.width;
+		const sy =
+			r.top + ((y - 36 - s[STATE.CAM_Y]) / lastView.h + 0.5) * r.height;
+		if (type === EVENT.HIT) ui.damage(sx, sy, value);
+		else ui.reaction(sx, sy, REACTIONS[value] ?? "");
+	}
 
 	function frame(now) {
 		const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
 		last = now;
 
-		const view = renderer.resize(readState()[STATE.ZOOM]);
+		// The sound gallery's scene is a close-up of a few characters.
+		const view = renderer.resize(sounds ? SCENE_ZOOM : readState()[STATE.ZOOM]);
+		lastView = view;
 		core.jr_set_view(view.w, view.h);
 
 		const pad = input.poll(dt);
 		ui.setDevice(pad.device);
-		// While the pose gallery shows, the pad drives it, not the hidden menus behind it.
-		const inGallery = gallery?.(dt, pad) ?? false;
+		// While the pose gallery shows, the pad drives it, not the hidden menus behind it. The sound gallery takes
+		// the keyboard only, so the pad does nothing there.
+		const inGallery = (gallery?.(dt, pad) ?? false) || !!sounds;
+		// The sound gallery's scene drives the core itself.
+		const staged = sounds?.(dt) ?? false;
 		if (pad.pause && !inGallery) onKey({ pause: true });
 		if (pad.back && !inGallery) back();
 		if (ui.screen && !inGallery) {
@@ -647,13 +693,16 @@ async function boot() {
 
 		// Paused freezes everything. Other menus keep the paper puppets moving.
 		const step = mode === "paused" ? 0 : dt;
-		if (mode === "playing") {
+		if (staged) {
+			// Nothing: the scene already stepped the core.
+		} else if (mode === "playing") {
 			const [ax, ay] = aimOffset(pad.aim, readState(), view);
 			core.jr_input(pad.mx, pad.my, ax, ay, pad.buttons);
+			core.jr_update(step);
 		} else {
 			core.jr_input(0, 0, 0, 0, 0);
+			core.jr_update(step);
 		}
-		core.jr_update(step);
 
 		const s = readState();
 		if (mode === "playing") {
@@ -664,20 +713,9 @@ async function boot() {
 					core.jr_events_ptr(),
 					count * 4,
 				);
-				const r = canvas.getBoundingClientRect();
 				for (let i = 0; i < count; i++) {
 					audio.play(ev[i * 4]);
-					if (ev[i * 4] === EVENT.HIT || ev[i * 4] === EVENT.REACTION) {
-						// Lift the number from the ground point to about chest height.
-						const sx =
-							r.left +
-							((ev[i * 4 + 1] - s[STATE.CAM_X]) / view.w + 0.5) * r.width;
-						const sy =
-							r.top +
-							((ev[i * 4 + 2] - 36 - s[STATE.CAM_Y]) / view.h + 0.5) * r.height;
-						if (ev[i * 4] === EVENT.HIT) ui.damage(sx, sy, ev[i * 4 + 3]);
-						else ui.reaction(sx, sy, REACTIONS[ev[i * 4 + 3]] ?? "");
-					}
+					floatEvent(ev[i * 4], ev[i * 4 + 1], ev[i * 4 + 2], ev[i * 4 + 3]);
 				}
 			}
 			ui.hud({
