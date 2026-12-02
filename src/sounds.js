@@ -180,6 +180,10 @@ export function addSoundGallery(audio, store, game) {
 	  font: 12px system-ui, sans-serif; color: ${INK}; }
 	#snd .snd-card { background: #fffdf6ee; border: 1px solid ${FAINT}; border-radius: 6px; padding: 6px 10px; }
 	#snd button { all: unset; cursor: pointer; padding: 1px 7px; border: 1px solid ${FAINT}; border-radius: 4px; background: #fffdf6; }
+	/* The game's buttons draw their paper on ::before, inset over the button. all: unset drops the button's
+	   position, so that paper would stretch over the whole page and, under a disabled (faded) button, take every
+	   click. These buttons are plain, so they have none. */
+	#snd button::before, #snd button::after { content: none; }
 	#snd button:focus-visible { outline: 2px solid #2f6b5a; }
 	#snd button.on { background: #2f6b5a; color: #fffdf6; border-color: #2f6b5a; }
 	#sndList { overflow: auto; display: flex; flex-direction: column; gap: 2px; }

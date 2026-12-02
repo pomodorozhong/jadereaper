@@ -175,8 +175,11 @@ test("the clip gallery endpoints say so when there is no clip gallery", async ()
 	process.env.CLIP_GALLERY = join(tmpdir(), "no-such-clip-gallery");
 	try {
 		const { status, body } = await request("/api/voices/candidates");
-		assert.equal(status, 404);
+		assert.equal(status, 200);
+		assert.equal(body.available, false);
 		assert.match(body.error, /No clip gallery found/);
+		const clip = await request("/api/voices/clip?audio=clips%2Fx.mp3");
+		assert.equal(clip.status, 404);
 	} finally {
 		if (before === undefined) delete process.env.CLIP_GALLERY;
 		else process.env.CLIP_GALLERY = before;

@@ -325,6 +325,9 @@ async function api(req, res, url) {
 	}
 	if (url.pathname.startsWith("/api/voices/")) {
 		const clips = readClips();
+		// Not an error for the page: it says so in the voice card. (The smoke test fails on any 4xx.)
+		if (!clips && route === "GET /api/voices/candidates")
+			return json(res, 200, { available: false, ...NO_GALLERY });
 		if (!clips) return json(res, 404, NO_GALLERY);
 		if (route === "GET /api/voices/candidates") {
 			const imported = new Map(

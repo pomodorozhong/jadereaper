@@ -106,7 +106,8 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		try {
 			const res = await fetch("api/voices/candidates");
 			const body = await res.json().catch(() => ({}));
-			if (!res.ok) throw new Error(body.error ?? "");
+			if (!res.ok || body.available === false)
+				throw new Error(body.error ?? "");
 			gallery = body;
 			galleryError = "";
 		} catch (err) {

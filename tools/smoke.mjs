@@ -6,7 +6,8 @@
 // With WebGPU, it picks three skills and a starting passive, and plays a few seconds of a run. This includes the CI
 // runner, which has no GPU but gets a software adapter from Chromium. Without
 // WebGPU, it checks that the "Cannot start" screen shows the WebGPU reason.
-// Then it opens the Lightbox and checks that it loads cleanly.
+// With WebGPU it then opens the sound gallery (?sounds), adds a voice to a sound, and checks that every button there
+// takes clicks at its own place. Then it opens the Lightbox and checks that it loads cleanly.
 
 import { chromium } from "playwright";
 import { isLocalOnly, missingWasm, serve } from "./serve.mjs";
@@ -103,6 +104,32 @@ try {
 			);
 		}
 		outcome = `WebGPU available; played ${PLAY_MS / 1000} s of a run`;
+
+		// The sound gallery: a button that another element covers can't be clicked, which once froze the page.
+		await page.goto(`${url}?sounds`);
+		await page
+			.locator('#sndList label[data-name="hurt"]')
+			.click({ timeout: TIMEOUT_MS });
+		await page.locator("#vcCreate").click();
+		await page.locator("#vcSay").waitFor();
+		const covered = await page.evaluate(() =>
+			[...document.querySelectorAll("#snd button")]
+				.filter((b) => {
+					const r = b.getBoundingClientRect();
+					if (!r.width || r.bottom < 0 || r.top > innerHeight) return false;
+					const hit = document.elementFromPoint(
+						r.x + r.width / 2,
+						r.y + r.height / 2,
+					);
+					return hit !== b && !b.contains(hit);
+				})
+				.map((b) => b.id || b.textContent.trim()),
+		);
+		if (covered.length)
+			problems.push(
+				`?sounds: buttons covered by something else: ${covered.join(", ")}`,
+			);
+		else outcome += "; ?sounds buttons take clicks";
 	}
 
 	inGame = false;
