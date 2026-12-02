@@ -9,9 +9,11 @@
 //     node tools/content.mjs --check   fail if they are out of date with content/game.json
 //
 // It rejects duplicate names or ids, references to names that are not defined, unknown fields and missing ones.
+// It also checks the sound files in assets/sounds/ (decision 0009): every file a sample layer names is there, each
+// is listed in assets/sounds/SOURCES.md as "own" or "CC0", and none is over the size limits.
 // Each table's fields and their types are in TABLES below; add a field there before using it in game.json.
 
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -70,8 +72,9 @@ const TARGETS = {
 /**
  * Sounds (the "sounds" list) are only read by the host (src/audio.js), so they go to src/content.js alone. Each is
  * named after an event, or one of UI_SOUNDS for the menus, and is a few layers played together: filtered noise
- * (paper and ink) or a tone (jade). `gap` is the shortest time between two plays; `pitch`, when given, is a list
- * of frequency multipliers stepped through one per play (the pickup's rising scale).
+ * (paper and ink), a tone (jade) or a sample (a file in assets/sounds/, from `start` seconds into it, played at
+ * `rate`). `gap` is the shortest time between two plays; `pitch`, when given, is a list of frequency multipliers
+ * stepped through one per play (the pickup's rising scale), which also multiply a sample's rate.
  */
 const UI_SOUNDS = ["ui", "confirm"];
 const SOUND_FIELDS = ["name", "gap", "pitch", "layers"];
@@ -96,11 +99,26 @@ const LAYER_FIELDS = {
 		f1: null,
 		gain: null,
 	},
+	sample: {
+		file: null,
+		delay: 0,
+		attack: 0,
+		dur: null,
+		start: 0,
+		rate: 1,
+		gain: null,
+	},
 };
 const LAYER_CHOICES = {
 	filter: ["bandpass", "lowpass", "highpass"],
 	wave: ["sine", "triangle", "sawtooth", "square"],
 };
+
+/** Sound files: where they live, what a name looks like, and the limits from decision 0009. */
+export const SOUND_DIR = "assets/sounds";
+export const SOUND_FILE = /^[a-z0-9][a-z0-9-]*\.mp3$/;
+export const SOUND_LIMITS = { file: 200 * 1024, total: 2 * 1024 * 1024 };
+export const SOUND_LICENSES = ["own", "CC0"];
 
 /** A layer with every field filled in; f1 defaults to f0 (no sweep). */
 function fullLayer(layer) {
@@ -150,7 +168,7 @@ function validateSounds(sounds, events, problems) {
 			const at = `${where} layer ${j}`;
 			const fields = LAYER_FIELDS[layer?.kind];
 			if (!fields) {
-				problems.push(`${at}: "kind" should be "noise" or "tone"`);
+				problems.push(`${at}: "kind" should be "noise", "tone" or "sample"`);
 				continue;
 			}
 			for (const k of Object.keys(layer))
@@ -163,7 +181,12 @@ function validateSounds(sounds, events, problems) {
 						problems.push(`${at} is missing "${k}"`);
 					continue;
 				}
-				if (k in LAYER_CHOICES) {
+				if (k === "file") {
+					if (typeof v !== "string" || !SOUND_FILE.test(v))
+						problems.push(
+							`${at}: "file" should be a .mp3 name in ${SOUND_DIR}/ (lowercase letters, digits and -), got ${JSON.stringify(v)}`,
+						);
+				} else if (k in LAYER_CHOICES) {
 					if (!LAYER_CHOICES[k].includes(v))
 						problems.push(
 							`${at}: "${k}" should be one of ${LAYER_CHOICES[k].join(", ")}, got ${JSON.stringify(v)}`,
@@ -171,7 +194,7 @@ function validateSounds(sounds, events, problems) {
 				} else if (
 					!isNum(v) ||
 					v < 0 ||
-					(v === 0 && ["dur", "f0", "f1", "q"].includes(k))
+					(v === 0 && ["dur", "f0", "f1", "q", "rate"].includes(k))
 				)
 					problems.push(
 						`${at}: "${k}" should be a number above 0, got ${JSON.stringify(v)}`,
@@ -730,6 +753,87 @@ export function generate(content) {
 	};
 }
 
+/**
+ * The rows of assets/sounds/SOURCES.md's table, by file: `{ license, source }`. Rows are `| file | license | source |`;
+ * the header and divider rows are skipped.
+ */
+export function parseSoundSources(text) {
+	const rows = new Map();
+	for (const line of text.split("\n")) {
+		const cells = line
+			.trim()
+			.replace(/^\||\|$/g, "")
+			.split("|")
+			.map((c) => c.trim().replace(/^`|`$/g, ""));
+		if (cells.length < 3 || !SOUND_FILE.test(cells[0])) continue;
+		rows.set(cells[0], { license: cells[1], source: cells.slice(2).join("|") });
+	}
+	return rows;
+}
+
+/**
+ * Problems with the sound files: `files` maps each file in assets/sounds/ to its size in bytes, `sources` is
+ * SOURCES.md's text (empty when missing).
+ */
+export function checkSoundFiles(content, files, sources) {
+	const problems = [];
+	const listed = parseSoundSources(sources);
+	for (const s of content.sounds ?? [])
+		for (const [j, l] of (s.layers ?? []).entries())
+			if (l?.kind === "sample" && SOUND_FILE.test(l.file) && !files.has(l.file))
+				problems.push(
+					`sounds: "${s.name}" layer ${j}: ${SOUND_DIR}/${l.file} does not exist`,
+				);
+	let total = 0;
+	for (const [file, size] of files) {
+		total += size;
+		if (!SOUND_FILE.test(file)) {
+			problems.push(
+				`${SOUND_DIR}/${file}: only .mp3 files with lowercase names (a-z, 0-9 and -) belong here`,
+			);
+			continue;
+		}
+		if (size > SOUND_LIMITS.file)
+			problems.push(
+				`${SOUND_DIR}/${file} is ${Math.ceil(size / 1024)} KB, over the ${SOUND_LIMITS.file / 1024} KB limit per file`,
+			);
+		const row = listed.get(file);
+		if (!row)
+			problems.push(
+				`${SOUND_DIR}/${file} is not listed in ${SOUND_DIR}/SOURCES.md`,
+			);
+		else if (!SOUND_LICENSES.includes(row.license))
+			problems.push(
+				`${SOUND_DIR}/SOURCES.md: ${file} has license "${row.license}"; only ${SOUND_LICENSES.join(" or ")} is allowed`,
+			);
+	}
+	if (total > SOUND_LIMITS.total)
+		problems.push(
+			`${SOUND_DIR}/ holds ${(total / 1024 / 1024).toFixed(2)} MB of sound files, over the ${SOUND_LIMITS.total / 1024 / 1024} MB limit`,
+		);
+	for (const file of listed.keys())
+		if (!files.has(file))
+			problems.push(
+				`${SOUND_DIR}/SOURCES.md lists ${file}, which is not in the folder`,
+			);
+	return problems;
+}
+
+/** The files in assets/sounds/ besides SOURCES.md, with their sizes, and SOURCES.md's text. */
+async function readSoundFiles() {
+	const dir = join(ROOT, SOUND_DIR);
+	const names = await readdir(dir).catch(() => []);
+	const files = new Map();
+	for (const name of names) {
+		if (name === "SOURCES.md" || name.startsWith(".")) continue;
+		files.set(name, (await stat(join(dir, name))).size);
+	}
+	const sources = await readFile(join(dir, "SOURCES.md"), "utf8").catch(
+		() => "",
+	);
+	return { files, sources };
+}
+
 async function main() {
 	const check = process.argv.includes("--check");
 	const content = JSON.parse(await readFile(join(ROOT, SOURCE), "utf8"));
@@ -738,6 +842,14 @@ async function main() {
 		out = generate(content);
 	} catch (err) {
 		console.error(err.message);
+		process.exit(1);
+	}
+	const { files, sources } = await readSoundFiles();
+	const soundProblems = checkSoundFiles(content, files, sources);
+	if (soundProblems.length) {
+		console.error(
+			`Problems with the sound files:\n  ${soundProblems.join("\n  ")}`,
+		);
 		process.exit(1);
 	}
 	const stale = [];

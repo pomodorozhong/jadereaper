@@ -1,7 +1,59 @@
-// Synthesized sound effects. No audio files: each sound is a few layers of filtered noise (paper and ink) or
-// plucked tones (jade), played together. The recipes are the "sounds" list in content/game.json (generated into
-// SOUNDS in src/content.js); ?sounds tunes them, and ?debug plays the tuned ones in the game.
+// Sound effects. Each sound is a few layers played together: filtered noise (paper and ink), plucked tones (jade),
+// or a sample, a short audio file from assets/sounds/ (decision 0009). The recipes are the "sounds" list in
+// content/game.json (generated into SOUNDS in src/content.js); ?sounds tunes them, and ?debug plays the tuned ones
+// in the game.
 import { EVENT, SOUNDS } from "./content.js";
+
+/** Where sample layers' files live, relative to the page. */
+export const SAMPLE_DIR = "assets/sounds/";
+
+/** Decoded sample files by name, shared by every context (an AudioBuffer is not tied to one). */
+const samples = new Map();
+/** Loads in flight, by name, so each file is fetched once. */
+const loading = new Map();
+/** The context that decodes them: an offline one, which needs no user gesture. */
+let decoder = null;
+
+/** The sample files a recipe names. */
+export function sampleFiles(recipe) {
+	return (recipe?.layers ?? [])
+		.filter((l) => l.kind === "sample")
+		.map((l) => l.file);
+}
+
+/** A decoded sample file, or undefined while it loads or when it failed. */
+export function sample(file) {
+	return samples.get(file);
+}
+
+/**
+ * Fetch and decode sample files that are not loaded yet. Resolves when all have loaded or failed; a failure is
+ * logged as a console error (the smoke test fails on it) and that file's layers stay silent.
+ */
+export function loadSamples(files) {
+	return Promise.all(
+		[...new Set(files)].map((file) => {
+			if (samples.has(file)) return null;
+			if (!loading.has(file)) {
+				decoder ??= new OfflineAudioContext(1, 1, 44100);
+				loading.set(
+					file,
+					fetch(`${SAMPLE_DIR}${file}`)
+						.then((res) => {
+							if (!res.ok) throw new Error(`HTTP ${res.status}`);
+							return res.arrayBuffer();
+						})
+						.then((bytes) => decoder.decodeAudioData(bytes))
+						.then((buf) => samples.set(file, buf))
+						.catch((err) => {
+							console.error(`sound file ${SAMPLE_DIR}${file}: ${err.message}`);
+						}),
+				);
+			}
+			return loading.get(file);
+		}),
+	);
+}
 
 /** Event ids from the core, mapped to sound names. */
 const EVENT_NAMES = Object.fromEntries(
@@ -21,22 +73,41 @@ function noiseBuffer(ctx) {
 	return buf;
 }
 
+/** A sample layer's fade at its end, in seconds, so cutting a file short does not click. */
+export const SAMPLE_RELEASE = 0.01;
+
 /**
  * Schedule every layer of a recipe on `ctx` at time `t0`, into `dest`. `mul` multiplies every frequency (a
- * recipe's `pitch` steps). Works on a live AudioContext and on an OfflineAudioContext alike.
+ * recipe's `pitch` steps) and every sample's rate. Works on a live AudioContext and on an OfflineAudioContext
+ * alike. A sample layer whose file has not loaded is skipped.
  */
 export function scheduleSound(ctx, dest, noise, recipe, t0, mul = 1) {
 	for (const l of recipe.layers) {
 		const t = t0 + l.delay;
 		const end = t + l.dur;
+		const buffer = l.kind === "sample" ? samples.get(l.file) : null;
+		if (l.kind === "sample" && !buffer) continue;
 		const g = ctx.createGain();
 		const peak = Math.max(0.0001, l.gain);
 		if (l.attack > 0) {
 			g.gain.setValueAtTime(0.0001, t);
 			g.gain.exponentialRampToValueAtTime(peak, t + l.attack);
 		} else g.gain.setValueAtTime(peak, t);
-		g.gain.exponentialRampToValueAtTime(0.001, end);
 		g.connect(dest);
+		if (buffer) {
+			// A recording keeps its own shape: held at the gain, with a short fade at the end.
+			const release = Math.min(SAMPLE_RELEASE, (l.dur - l.attack) / 2);
+			g.gain.setValueAtTime(peak, end - release);
+			g.gain.linearRampToValueAtTime(0, end);
+			const src = ctx.createBufferSource();
+			src.buffer = buffer;
+			src.playbackRate.value = l.rate * mul;
+			src.connect(g);
+			src.start(t, Math.min(l.start, buffer.duration));
+			src.stop(end + 0.02);
+			continue;
+		}
+		g.gain.exponentialRampToValueAtTime(0.001, end);
 		const f0 = Math.max(20, l.f0 * mul);
 		const f1 = Math.max(20, l.f1 * mul);
 		let src;
@@ -67,8 +138,9 @@ export function scheduleSound(ctx, dest, noise, recipe, t0, mul = 1) {
 /** The master gain at full volume: what a sound is multiplied by before it reaches the speakers. */
 export const MASTER = 0.5;
 
-/** Render a recipe offline to samples (mono, at full volume), for drawing it. */
+/** Render a recipe offline to samples (mono, at full volume), for drawing it. Loads its sample files first. */
 export async function renderSound(recipe, sampleRate = 44100) {
+	await loadSamples(sampleFiles(recipe));
 	const len = soundLength(recipe) + 0.05;
 	const ctx = new OfflineAudioContext(
 		1,
@@ -83,7 +155,10 @@ export async function renderSound(recipe, sampleRate = 44100) {
 	return { samples: buf.getChannelData(0), sampleRate };
 }
 
-/** A recipe with every time in it multiplied by `k`: the same sound, slower, at the same pitch. */
+/**
+ * A recipe with every time in it multiplied by `k`: the same sound, slower. Synthesized layers keep their pitch;
+ * samples slow down like tape, so they still cover the same part of their file.
+ */
 function stretched(recipe, k) {
 	if (!recipe) return recipe;
 	return {
@@ -94,6 +169,7 @@ function stretched(recipe, k) {
 			delay: l.delay * k,
 			attack: l.attack * k,
 			dur: l.dur * k,
+			...(l.kind === "sample" ? { rate: l.rate / k } : {}),
 		})),
 	};
 }
@@ -108,6 +184,8 @@ export function createAudio() {
 	const sounds = { ...SOUNDS };
 	const lastPlayed = {};
 	const step = {};
+	// Fetch the sample files now, so they are decoded before the first play.
+	const ready = loadSamples(Object.values(sounds).flatMap(sampleFiles));
 
 	/** Browsers only allow audio after a user gesture, so this is called from one. Resolves once audio runs. */
 	function unlock() {
@@ -153,11 +231,14 @@ export function createAudio() {
 	return {
 		unlock,
 		play,
-		/** Use a tuned recipe for a sound, or go back to the default with null. */
+		/** Use a tuned recipe for a sound, or go back to the default with null. Starts loading its sample files. */
 		setSound(name, recipe) {
 			if (recipe) sounds[name] = recipe;
 			else if (SOUNDS[name]) sounds[name] = SOUNDS[name];
+			loadSamples(sampleFiles(sounds[name]));
 		},
+		/** Resolves once the sample files of the default recipes have loaded or failed. */
+		ready,
 		/** The audio clock, in seconds; null before unlock. */
 		now() {
 			return ctx ? ctx.currentTime : null;

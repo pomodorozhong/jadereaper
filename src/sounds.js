@@ -2,7 +2,15 @@
 // from the game replayed on a loop with the sound in sync (src/stage.js), and a strip that draws the sound as it
 // plays: the waveform, each layer's envelope and a spectrogram, under one time ruler with a moving playhead. Tuned recipes are kept in this browser with the ?debug values (key "sounds"),
 // so ?debug plays them in the game; "Copy values" gives a "sounds" list to paste into content/game.json.
-import { renderSound, soundLength } from "./audio.js";
+// "+ sample" uploads an audio file to the local server (npm start), which converts it and saves it into
+// assets/sounds/ (decision 0009), and adds a layer that plays it.
+import {
+	loadSamples,
+	renderSound,
+	SAMPLE_RELEASE,
+	sample,
+	soundLength,
+} from "./audio.js";
 import { SOUNDS } from "./content.js";
 import { createStage, SCENES, sceneFor } from "./stage.js";
 
@@ -14,7 +22,15 @@ const FIELDS = {
 	f0: [20, 12000, 0],
 	f1: [20, 12000, 0],
 	q: [0.1, 20, 0.1],
+	start: [0, 3, 0.005],
+	rate: [0.25, 4, 0.01],
 	gain: [0, 1, 0.01],
+};
+/** The sliders each kind of layer has, in order. */
+const KIND_FIELDS = {
+	noise: ["delay", "attack", "dur", "f0", "f1", "q", "gain"],
+	tone: ["delay", "attack", "dur", "f0", "f1", "gain"],
+	sample: ["delay", "attack", "dur", "start", "rate", "gain"],
 };
 const LOG_FIELDS = new Set(["f0", "f1"]);
 const LABELS = {
@@ -24,6 +40,8 @@ const LABELS = {
 	f0: "start Hz",
 	f1: "end Hz",
 	q: "filter Q",
+	start: "from s",
+	rate: "rate ×",
 	gain: "gain",
 };
 const LAYER_DEFAULTS = {
@@ -424,19 +442,29 @@ export function addSoundGallery(audio, store, game) {
 			const card = document.createElement("div");
 			card.className = "snd-card";
 			card.style.borderLeft = `4px solid ${LAYER_COLORS[i % LAYER_COLORS.length]}`;
+			const buf = l.kind === "sample" ? sample(l.file) : null;
 			const choice =
 				l.kind === "noise"
 					? `filter <select data-pick="filter">${["bandpass", "lowpass", "highpass"].map((v) => `<option ${v === l.filter ? "selected" : ""}>${v}</option>`).join("")}</select>`
-					: `wave <select data-pick="wave">${["sine", "triangle", "sawtooth", "square"].map((v) => `<option ${v === l.wave ? "selected" : ""}>${v}</option>`).join("")}</select>`;
-			const fields = Object.keys(FIELDS).filter(
-				(k) => k !== "q" || l.kind === "noise",
-			);
+					: l.kind === "tone"
+						? `wave <select data-pick="wave">${["sine", "triangle", "sawtooth", "square"].map((v) => `<option ${v === l.wave ? "selected" : ""}>${v}</option>`).join("")}</select>`
+						: `<span title="assets/sounds/${l.file}">${l.file}${buf ? ` (${buf.duration.toFixed(2)} s)` : " (not loaded)"}</span>`;
+			const fields = KIND_FIELDS[l.kind];
+			// A sample's length and start slide over the whole file.
+			const range = (k) =>
+				buf && (k === "dur" || k === "start")
+					? [
+							FIELDS[k][0],
+							Math.max(FIELDS[k][1], round(buf.duration)),
+							FIELDS[k][2],
+						]
+					: FIELDS[k];
 			card.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
 			  <b>${i + 1}. ${l.kind}</b> ${choice}<span style="flex:1"></span>
 			  <button type="button" data-remove ${r.layers.length > 1 ? "" : "disabled"} title="Remove this layer">✕</button></div>
 			  ${fields
 					.map((k) => {
-						const [min, max, step] = FIELDS[k];
+						const [min, max, step] = range(k);
 						const v = LOG_FIELDS.has(k)
 							? logField.toSlider(l[k], FIELDS[k])
 							: l[k];
@@ -457,10 +485,12 @@ export function addSoundGallery(audio, store, game) {
 					changed();
 				};
 			}
-			card.querySelector("[data-pick]").onchange = (e) => {
-				l[e.target.dataset.pick] = e.target.value;
-				changed();
-			};
+			const pick = card.querySelector("[data-pick]");
+			if (pick)
+				pick.onchange = (e) => {
+					l[e.target.dataset.pick] = e.target.value;
+					changed();
+				};
 			card.querySelector("[data-remove]").onclick = () => {
 				r.layers.splice(i, 1);
 				changed();
@@ -471,15 +501,117 @@ export function addSoundGallery(audio, store, game) {
 		const add = document.createElement("div");
 		add.className = "snd-card";
 		add.style.cssText = "display:flex;gap:6px;align-items:center";
-		add.innerHTML = `Add a layer: <button type="button" data-add="noise">+ noise</button><button type="button" data-add="tone">+ tone</button>`;
+		add.style.flexWrap = "wrap";
+		add.innerHTML = `Add a layer: <button type="button" data-add="noise">+ noise</button><button type="button" data-add="tone">+ tone</button>
+		<span style="border-left:1px solid ${FAINT};align-self:stretch"></span>
+		<button type="button" id="sndSample" title="Upload an audio file (or drop one on this page): the local server converts it to mono MP3 and saves it into assets/sounds/">+ sample</button>
+		<label title="Your own recording, or a CC0 sound (decision 0009)">license <select id="sndLicense">${["own", "CC0"].map((v) => `<option ${v === upload.license ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+		<input id="sndSource" placeholder="${upload.license === "own" ? "what it is (optional)" : "link to the CC0 sound"}" value="${upload.source.replace(/"/g, "&quot;")}" style="flex:1;min-width:10em">
+		<input type="file" id="sndFile" accept="audio/*" hidden>
+		<div style="flex-basis:100%;color:${upload.error ? "#b5402a" : "#7a6f5c"}">${upload.note}</div>`;
 		for (const b of add.querySelectorAll("[data-add]"))
 			b.onclick = () => {
 				r.layers.push(clone(LAYER_DEFAULTS[b.dataset.add]));
 				changed();
 				buildLayers();
 			};
+		const fileInput = add.querySelector("#sndFile");
+		add.querySelector("#sndSample").onclick = () => fileInput.click();
+		fileInput.onchange = () => {
+			if (fileInput.files[0]) uploadSample(fileInput.files[0]);
+		};
+		add.querySelector("#sndLicense").onchange = (e) => {
+			upload.license = e.target.value;
+			buildLayers();
+		};
+		add.querySelector("#sndSource").oninput = (e) => {
+			upload.source = e.target.value;
+		};
 		layersBox.append(add);
 	}
+
+	/** The upload form's state, kept across rebuilds. */
+	const upload = {
+		license: "own",
+		source: "",
+		note: "Drop an audio file on this page, or press + sample. Uploading needs npm start and ffmpeg.",
+		error: false,
+	};
+	const uploadNote = (note, error = false) => {
+		upload.note = note;
+		upload.error = error;
+		buildLayers();
+	};
+
+	/** Send a file to the local server, then add a layer that plays the saved file from its start. */
+	async function uploadSample(file) {
+		const name = current;
+		uploadNote(`Uploading and converting ${file.name}…`);
+		let res;
+		let body;
+		try {
+			const q = new URLSearchParams({
+				name: file.name,
+				license: upload.license,
+				source: upload.source,
+			});
+			res = await fetch(`api/sounds?${q}`, { method: "POST", body: file });
+			body = await res.json().catch(() => ({}));
+		} catch (err) {
+			uploadNote(`Upload failed: ${err.message}`, true);
+			return;
+		}
+		if (!res.ok) {
+			uploadNote(
+				body.error ??
+					"Uploading needs the local server: run npm start and open this page from it.",
+				true,
+			);
+			return;
+		}
+		await loadSamples([body.file]);
+		const buf = sample(body.file);
+		if (!buf) {
+			uploadNote(
+				`Saved ${body.file}, but the browser could not decode it.`,
+				true,
+			);
+			return;
+		}
+		recipes[name].layers.push({
+			kind: "sample",
+			file: body.file,
+			delay: 0,
+			attack: 0,
+			dur: round(buf.duration),
+			start: 0,
+			rate: 1,
+			gain: 0.5,
+		});
+		upload.source = "";
+		upload.note = `Saved assets/sounds/${body.file} (${Math.ceil(body.bytes / 1024)} KB, ${buf.duration.toFixed(2)} s) and listed it in SOURCES.md. Commit both with the copied values.`;
+		upload.error = false;
+		if (name === current) {
+			changed();
+			buildLayers();
+		} else {
+			audio.setSound(name, recipes[name]);
+			save();
+			markTuned();
+		}
+	}
+
+	// Dropping an audio file anywhere on the page uploads it as a sample for the selected sound.
+	root.addEventListener("dragover", (e) => {
+		if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === "file"))
+			e.preventDefault();
+	});
+	root.addEventListener("drop", (e) => {
+		const file = e.dataTransfer?.files?.[0];
+		if (!file) return;
+		e.preventDefault();
+		uploadSample(file);
+	});
 
 	// Rendering is async and sliders fire fast, so only the newest render is kept.
 	let renderId = 0;
@@ -651,6 +783,13 @@ export function addSoundGallery(audio, store, game) {
 				if (l.attack > 0 && t < t0 + l.attack)
 					return 0.0001 * (peakG / 0.0001) ** ((t - t0) / l.attack);
 				const a = t0 + l.attack;
+				if (l.kind === "sample") {
+					// Held, then a short fade (scheduleSound's release).
+					const release = Math.min(SAMPLE_RELEASE, (l.dur - l.attack) / 2);
+					return t < t1 - release
+						? peakG
+						: (peakG * (t1 - t)) / Math.max(1e-6, release);
+				}
 				return peakG * (0.001 / peakG) ** ((t - a) / Math.max(1e-6, t1 - a));
 			};
 			g.beginPath();
@@ -669,13 +808,19 @@ export function addSoundGallery(audio, store, game) {
 			g.strokeStyle = color;
 			g.stroke();
 			g.fillStyle = INK;
-			const label =
+			const hz =
 				l.f0 === l.f1
 					? `${Math.round(l.f0)} Hz`
 					: `${Math.round(l.f0)}→${Math.round(l.f1)} Hz`;
+			const label =
+				l.kind === "sample"
+					? `${l.file} from ${l.start} s${l.rate === 1 ? "" : ` ×${l.rate}`}`
+					: `${l.kind === "noise" ? l.filter : l.wave} ${hz}`;
 			g.fillText(
-				`${l.kind === "noise" ? l.filter : l.wave} ${label}`,
-				Math.min(x(t1) + 4, left + plotW - 120),
+				label,
+				l.kind === "sample"
+					? x(t0) + 4
+					: Math.min(x(t1) + 4, left + plotW - 120),
 				y + laneH / 2,
 			);
 		});

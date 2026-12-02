@@ -79,8 +79,8 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/boil.js` | The line boil shared with the Lightbox |
 | `src/shader.wgsl` | Paper shapes, cutout shading, paper background |
 | `src/input.js` | Keyboard and gamepad |
-| `src/audio.js` | Synthesized sound effects (no audio files), played from the recipes in `content/game.json` |
-| `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes |
+| `src/audio.js` | Sound effects, played from the recipes in `content/game.json`: synthesized layers, plus short MP3 samples from `assets/sounds/` |
+| `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes and uploading samples |
 | `src/stage.js` | The sound gallery's scenes, replayed by the core (`core/src/stage.rs`) |
 | `src/ui.js` | Screens, HUD, menu focus |
 | `src/save.js` | Records and settings in localStorage |
@@ -153,6 +153,7 @@ Most content is data in `content/game.json`; run `./build.sh` after changing it.
 - New language: add its code to `LANGS` and a table to `STRINGS` in `src/i18n.js`, and to start new players in it, set `DEFAULT_LANG`.
 - New part shape: add a part to `parts` in `content/game.json` and a `case P_<NAME>` in `shape()` in `src/shader.wgsl`; a part without a case is drawn as an ellipse.
 - New or changed sound: tune it in the sound gallery (`?sounds`), press "Copy values" and paste the list over `sounds` in `content/game.json`. A new event needs a sound of the same name there; the menus use `ui` and `confirm`.
+- Recorded sound: with `npm start` running and ffmpeg installed, drop the file on the sound gallery (or press "+ sample") and pick its license, `own` or `CC0`. The server converts it to mono MP3, saves it into `assets/sounds/` and lists it in `assets/sounds/SOURCES.md`; commit both along with the copied values. Files are limited to 200 KB each and 2 MB in all ([decision 0009](docs/decisions/0009-audio-files-for-sounds.md)).
 
 ## What is in the game
 

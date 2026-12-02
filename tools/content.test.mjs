@@ -3,7 +3,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { generate, validate } from "./content.mjs";
+import {
+	checkSoundFiles,
+	generate,
+	parseSoundSources,
+	SOUND_LIMITS,
+	validate,
+} from "./content.mjs";
 
 const real = JSON.parse(
 	await readFile(new URL("../content/game.json", import.meta.url), "utf8"),
@@ -157,4 +163,122 @@ test("rejects bad sounds", () => {
 			problems.some((p) => p.includes(want)),
 			`expected a problem with ${want}; got:\n${problems.join("\n")}`,
 		);
+});
+
+test("a sample layer is valid and gets its defaults filled in", () => {
+	const c = copy();
+	c.sounds[0].layers.push({
+		kind: "sample",
+		file: "paper-rip.mp3",
+		dur: 0.4,
+		gain: 0.5,
+	});
+	assert.deepEqual(validate(c), []);
+	const { js } = generate(c);
+	assert.match(
+		js,
+		/"kind": "sample",\s*"file": "paper-rip.mp3",\s*"delay": 0,\s*"attack": 0,\s*"dur": 0.4,\s*"start": 0,\s*"rate": 1,\s*"gain": 0.5/,
+	);
+});
+
+test("rejects bad sample layers", () => {
+	const c = copy();
+	const layer = (o) => ({
+		kind: "sample",
+		file: "a.mp3",
+		dur: 0.2,
+		gain: 0.5,
+		...o,
+	});
+	c.sounds[0].layers = [layer({ file: "Rip.wav" })];
+	c.sounds[1].layers = [layer({ rate: 0 })];
+	c.sounds[2].layers = [layer({ start: -1 })];
+	c.sounds[3].layers = [layer({ f0: 400 })];
+	c.sounds[4].layers = [{ kind: "sample", dur: 0.2, gain: 0.5 }];
+	const problems = validate(c);
+	for (const want of [
+		'"file" should be a .mp3 name',
+		'"rate" should be a number above 0',
+		'"start" should be a number above 0',
+		'unknown field "f0"',
+		'is missing "file"',
+	])
+		assert.ok(
+			problems.some((p) => p.includes(want)),
+			`expected a problem with ${want}; got:\n${problems.join("\n")}`,
+		);
+});
+
+const SOURCES = `# Sound files
+
+| File | License | Source |
+| --- | --- | --- |
+| \`rip.mp3\` | own | Recorded by the maintainer |
+| \`brush.mp3\` | CC0 | https://example.org/brush |
+`;
+
+test("reads SOURCES.md rows", () => {
+	const rows = parseSoundSources(SOURCES);
+	assert.deepEqual([...rows.keys()], ["rip.mp3", "brush.mp3"]);
+	assert.deepEqual(rows.get("brush.mp3"), {
+		license: "CC0",
+		source: "https://example.org/brush",
+	});
+});
+
+test("the committed sound files pass the file checks", async () => {
+	const { readdir, stat } = await import("node:fs/promises");
+	const dir = new URL("../assets/sounds/", import.meta.url);
+	const files = new Map();
+	for (const name of await readdir(dir))
+		if (name !== "SOURCES.md")
+			files.set(name, (await stat(new URL(name, dir))).size);
+	const sources = await readFile(new URL("SOURCES.md", dir), "utf8");
+	assert.deepEqual(checkSoundFiles(real, files, sources), []);
+});
+
+test("sound files: missing, unlisted, wrong license, too big, wrong type", () => {
+	const c = copy();
+	c.sounds[0].layers.push({
+		kind: "sample",
+		file: "gone.mp3",
+		dur: 0.2,
+		gain: 0.5,
+	});
+	const big = SOUND_LIMITS.file + 1;
+	const files = new Map([
+		["rip.mp3", big],
+		["brush.mp3", 1000],
+		["extra.mp3", 1000],
+		["voice.wav", 1000],
+	]);
+	const problems = checkSoundFiles(
+		c,
+		files,
+		`${SOURCES}| \`gone-too.mp3\` | own | x |\n`.replace(
+			"| CC0 |",
+			"| CC BY |",
+		),
+	);
+	for (const want of [
+		"gone.mp3 does not exist",
+		"rip.mp3 is 201 KB, over the 200 KB limit",
+		'brush.mp3 has license "CC BY"',
+		"extra.mp3 is not listed",
+		"voice.wav: only .mp3 files",
+		"lists gone-too.mp3, which is not in the folder",
+	])
+		assert.ok(
+			problems.some((p) => p.includes(want)),
+			`expected a problem with ${want}; got:\n${problems.join("\n")}`,
+		);
+	const many = new Map(
+		Array.from({ length: 11 }, (_, i) => [`s${i}.mp3`, SOUND_LIMITS.file]),
+	);
+	const rows = [...many.keys()].map((f) => `| ${f} | own | x |`).join("\n");
+	assert.ok(
+		checkSoundFiles(copy(), many, rows).some((p) =>
+			p.includes("over the 2 MB limit"),
+		),
+	);
 });
