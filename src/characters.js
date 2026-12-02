@@ -1,7 +1,8 @@
 // Bake hand-traced characters (assets/characters/<name>.json, exported by the Lightbox) into part images.
 //
 // assets/characters.json maps a part name from PART_IDS to a part of a character, or to null to hide that
-// part. Each mapped part is drawn with Canvas2D in BAKE.poses poses, each stroke with its own seeded wobble per
+// part. Add "mirror": true to a mapping whose drawing faces left, since the core draws every puppet facing
+// right. Each mapped part is drawn with Canvas2D in BAKE.poses poses, each stroke with its own seeded wobble per
 // pose, as the Lightbox's boil step shows it. The renderer packs the poses into the atlas and steps through them.
 //
 // The drawing is fitted into the box the core draws the part in, keeping its proportions and standing on the
@@ -86,7 +87,7 @@ function bounds(part, margin) {
 }
 
 /** Draw one pose of a part into a new canvas shaped like its box. */
-function bakePose(part, pi, pose, [boxW, boxH], bake) {
+function bakePose(part, pi, pose, [boxW, boxH], bake, mirror = false) {
 	// Fit in two passes: the margin for the line and the boil depends on the scale, which depends on the margin.
 	let world = 1,
 		lineW = part.width,
@@ -108,12 +109,14 @@ function bakePose(part, pi, pose, [boxW, boxH], bake) {
 	canvas.width = Math.round(boxW * bake.texels);
 	canvas.height = Math.round(boxH * bake.texels);
 	const ctx = canvas.getContext("2d");
+	// Mirrored about the box's middle, where the drawing is centred.
+	const tx = ((box.bw - box.w) / 2 - box.x0) * s;
 	ctx.setTransform(
-		s,
+		mirror ? -s : s,
 		0,
 		0,
 		s,
-		((box.bw - box.w) / 2 - box.x0) * s,
+		mirror ? canvas.width - tx : tx,
 		(box.bh - box.h - box.y0) * s,
 	);
 	const seed = (kind, i) => boilSeed(kind, i, pose, pi);
@@ -173,7 +176,9 @@ export async function bakeCharacters(partIds, bake = BAKE) {
 			if (pi < 0) throw new Error(`no part "${ref.part}"`);
 			const poses = [];
 			for (let k = 0; k < bake.poses; k++)
-				poses.push(bakePose(ch.parts[pi], pi, k, boxOf(name), bake));
+				poses.push(
+					bakePose(ch.parts[pi], pi, k, boxOf(name), bake, ref.mirror === true),
+				);
 			out.push({ id: partIds[name], poses });
 		} catch (err) {
 			console.warn(
