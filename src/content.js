@@ -2260,4 +2260,132 @@ export const SOUNDS = {
 };
 
 /** Voice lines by key (decision 0010): the event, plus " medium+" or " heavy+" for a heavier skill's entry. Played by src/audio.js; `weight` is a number, as skill events send it. */
-export const VOICES = {};
+export const VOICES = {
+  "hurt": {
+    "event": "hurt",
+    "chance": 0.3,
+    "priority": 2,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 0,
+    "clips": [
+      "voice-0526-1039.mp3",
+      "voice-0526-0262.mp3",
+      "voice-0526-0012.mp3",
+      "voice-0511-0003.mp3"
+    ]
+  },
+  "death": {
+    "event": "death",
+    "chance": 1,
+    "priority": 3,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 0,
+    "clips": [
+      "voice-0526-0017.mp3",
+      "voice-0526-0407.mp3",
+      "voice-0524-4.mp3",
+      "voice-0526-0696.mp3",
+      "voice-0526-0015.mp3",
+      "voice-0511-1320.mp3",
+      "voice-0526-0358-2.mp3",
+      "voice-0526-0013.mp3",
+      "voice-0602-0539-oh-my-god.mp3",
+      "voice-0526-1146.mp3"
+    ]
+  },
+  "slash medium+": {
+    "event": "slash",
+    "chance": 0.3,
+    "priority": 1,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 1,
+    "clips": [
+      "voice-0511-0935.mp3"
+    ]
+  },
+  "slash heavy+": {
+    "event": "slash",
+    "chance": 0.2,
+    "priority": 1,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 2,
+    "clips": [
+      "voice-0526-0121.mp3",
+      "voice-0602-0954.mp3"
+    ]
+  },
+  "shoot": {
+    "event": "shoot",
+    "chance": 0.5,
+    "priority": 1,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 0,
+    "clips": [
+      "voice-0526-0970-6.mp3"
+    ]
+  },
+  "levelup": {
+    "event": "levelup",
+    "chance": 0.5,
+    "priority": 2,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 0,
+    "clips": [
+      "voice-0526-0283.mp3",
+      "voice-0526-0220.mp3",
+      "voice-0526-0180.mp3",
+      "voice-0526-0223.mp3",
+      "voice-0526-0824.mp3",
+      "voice-0526-1117.mp3",
+      "voice-0526-0918.mp3",
+      "voice-0526-1136.mp3"
+    ]
+  },
+  "clear": {
+    "event": "clear",
+    "chance": 1,
+    "priority": 2,
+    "gain": 0.8,
+    "cooldown": 0,
+    "delay": 0.4,
+    "weight": 0,
+    "clips": [
+      "voice-0526-1114.mp3",
+      "voice-0526-1117.mp3",
+      "voice-0526-1136.mp3",
+      "voice-0526-1144.mp3",
+      "voice-0526-1067.mp3",
+      "voice-0526-0223.mp3",
+      "voice-0526-0180.mp3",
+      "voice-0526-0565.mp3",
+      "voice-0526-0219.mp3",
+      "voice-0526-0918.mp3"
+    ]
+  },
+  "pickup": {
+    "event": "pickup",
+    "chance": 0.5,
+    "priority": 1,
+    "gain": 0.8,
+    "cooldown": 2,
+    "delay": 0,
+    "weight": 0,
+    "clips": [
+      "voice-0511-2545.mp3",
+      "voice-clip-0666.mp3",
+      "voice-0526-1116.mp3"
+    ]
+  }
+};
