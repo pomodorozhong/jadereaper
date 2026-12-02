@@ -1,7 +1,9 @@
-// The voice-line picker in the sound gallery (?sounds), decision 0010. For the selected event it holds the voice
-// entry (chance, priority, gain, cooldown, weight and 5 to 10 clips), guides picking those clips from the clip
+// The voice-line picker in the sound gallery (?sounds), decision 0010. For the selected row it holds the voice
+// entry (chance, priority, gain, cooldown, delay and 5 to 10 clips), guides picking those clips from the clip
 // gallery's clips of the matching use case, and shows the sound folder against its 2 MB. The clip gallery and
 // importing need the local server (npm start); without it the picker still tunes and plays the voices there are.
+// A skill event has a row per weight ("slash", "slash medium+", "slash heavy+"), each with its own voice; the
+// heaviest one a skill reaches speaks (voiceFor in src/audio.js).
 import { loadSamples, sample } from "./audio.js";
 import { VOICES } from "./content.js";
 
@@ -24,24 +26,34 @@ const NEW_VOICE = {
 	win: { chance: 1, priority: 3 },
 	clear: { chance: 0.5, priority: 2 },
 	levelup: { chance: 0.5, priority: 2 },
-	slash: { chance: 0.3, priority: 1, weight: 2 },
+	slash: { chance: 0.3, priority: 1 },
+	shoot: { chance: 0.3, priority: 1 },
+	pulse: { chance: 0.3, priority: 1 },
 };
 const PICKS = { min: 5, max: 10 };
 const WEIGHTS = ["light", "medium", "heavy"];
-const WEIGHTED = ["slash", "shoot", "pulse"];
+/** Events whose value is the weight of the skill that fired them (WEIGHTED_EVENTS in tools/content.mjs). */
+export const WEIGHTED = ["slash", "shoot", "pulse"];
+
+/** A voice's key: its event, plus " medium+" or " heavy+" for a heavier skill's entry (voiceKey in tools/content.mjs). */
+export const voiceKey = (event, weight = 0) =>
+	weight ? `${event} ${WEIGHTS[weight]}+` : event;
+/** The event and weight of a row or key, such as "slash heavy+". */
+export function parseVoiceKey(key) {
+	const m = key.match(/^(\S+) (medium|heavy)\+$/);
+	return m
+		? { event: m[1], weight: WEIGHTS.indexOf(m[2]) }
+		: { event: key, weight: 0 };
+}
+/** The gallery's rows for the sounds `names`: each sound, then a medium+ and a heavy+ row after a skill event. */
+export const voiceRows = (names) =>
+	names.flatMap((n) =>
+		WEIGHTED.includes(n) ? [n, voiceKey(n, 1), voiceKey(n, 2)] : [n],
+	);
 /** Clip gallery files are 128 kbps; converted voices are 80 kbps (decision 0009). */
 const SOURCE_BYTES_PER_S = 16000;
 const SAVED_BYTES_PER_S = 10000;
 const HEARD_KEY = "jadereaper.voices.heard";
-/** What the audio gets for an event with no voice, so a default from content/game.json stays silent too. */
-const NO_VOICE = {
-	chance: 0,
-	priority: 1,
-	gain: 0,
-	cooldown: 0,
-	weight: 0,
-	clips: [],
-};
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -54,8 +66,13 @@ const kb = (b) => `${Math.round(b / 1024)} KB`;
 
 /** The "voices" list as game.json writes it, so "Copy values" can paste it over the old one. */
 export function voicesJson(voices) {
-	const items = Object.entries(voices).map(([name, v]) => {
-		const head = { name, chance: v.chance, priority: v.priority, gain: v.gain };
+	const items = Object.entries(voices).map(([key, v]) => {
+		const head = {
+			name: v.event ?? parseVoiceKey(key).event,
+			chance: v.chance,
+			priority: v.priority,
+			gain: v.gain,
+		};
 		head.cooldown = v.cooldown;
 		if (v.delay) head.delay = v.delay;
 		if (v.weight) head.weight = WEIGHTS[v.weight];
@@ -82,11 +99,16 @@ function loadHeard() {
  * any change, so the gallery can mark the sound as tuned.
  */
 export function createVoicePicker({ box, audio, store, onChange }) {
-	/** The voice entries being tuned, by event name. */
-	const voices = { ...clone(VOICES), ...(store.load().voices ?? {}) };
-	// Voices tuned before "delay" existed.
-	for (const v of Object.values(voices)) v.delay ??= 0;
-	for (const [name, v] of Object.entries(voices)) audio.setVoice(name, v);
+	/** The voice entries being tuned, by key ("slash", "slash heavy+"). */
+	const voices = clone(VOICES);
+	for (const [key, v] of Object.entries(store.load().voices ?? {})) {
+		// Voices tuned before rows per weight were keyed by event alone, with the weight inside.
+		const event = v.event ?? key;
+		const tuned = { event, ...v, weight: v.weight ?? 0 };
+		tuned.delay ??= 0;
+		voices[voiceKey(event, tuned.weight)] = tuned;
+	}
+	for (const [key, v] of Object.entries(voices)) audio.setVoice(key, v);
 	let current = null;
 	const heard = loadHeard();
 	const view = {
@@ -136,7 +158,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		store.save({ ...store.load(), voices: tuned });
 	};
 	const changed = (rebuild = true) => {
-		audio.setVoice(current, voices[current] ?? NO_VOICE);
+		audio.setVoice(current, voices[current] ?? null);
 		save();
 		onChange();
 		if (rebuild) build();
@@ -291,7 +313,10 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		]
 			.sort()
 			.reverse();
-		const useCase = view.useCase ?? VOICE_USE_CASE[current] ?? allCases[0];
+		const useCase =
+			view.useCase ??
+			VOICE_USE_CASE[parseVoiceKey(current).event] ??
+			allCases[0];
 		let list = gallery.clips.filter((c) =>
 			[].concat(c["use-case"] ?? []).includes(useCase),
 		);
@@ -344,7 +369,8 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 	function render() {
 		if (!current) return;
 		const v = voices[current];
-		const useCase = VOICE_USE_CASE[current];
+		const { event, weight } = parseVoiceKey(current);
+		const useCase = VOICE_USE_CASE[event];
 		if (!v) {
 			box.innerHTML = `<div class="vc-bar"><b>Voice lines</b>
 			  <span class="vc-dim">none for ${esc(current)}.</span>
@@ -352,14 +378,15 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 			  <span class="vc-dim">${useCase ? `Suggested: the clip gallery's ${esc(useCase)} clips.` : "Speaks some of the time, on top of this sound."}</span></div>`;
 			box.querySelector("#vcCreate").onclick = () => {
 				voices[current] = {
+					event,
 					chance: 0.5,
 					priority: 1,
 					gain: 0.8,
 					cooldown: 2,
 					delay: 0,
-					weight: 0,
 					clips: [],
-					...NEW_VOICE[current],
+					...NEW_VOICE[event],
+					weight,
 				};
 				changed();
 			};
@@ -375,13 +402,13 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 		  ${slider("gain", 0, 2, 0.05, "gain", "Loudness of the lines")}
 		  ${slider("cooldown", 0, 10, 0.5, "cooldown s", "Shortest time between two lines of this event")}
 		  ${slider("delay", 0, 1, 0.01, "delay s", "How long after the event the line starts, so it lands after the impact sound instead of on top of it. Heard in the scene; the ▶ buttons play at once")}
-		  ${WEIGHTED.includes(current) ? `<label title="Only speak for skills at least this heavy">skills <select data-k="weight">${WEIGHTS.map((w, i) => `<option value="${i}" ${i === v.weight ? "selected" : ""}>${w === "light" ? "all" : `${w}+`}</option>`).join("")}</select></label>` : ""}
 		  <span style="flex:1"></span>
 		  <button type="button" id="vcSay" ${n ? "" : "disabled"} title="Say a random line, as the game would pick it">▶ Random line</button>
 		  <label title="In the scene, speak on every event, ignoring the chance and cooldown, to hear the picks in place"><input type="checkbox" id="vcAlways" ${view.always ? "checked" : ""}> speak every time in the scene</label>
 		  <button type="button" id="vcReset" title="This voice back to content/game.json">Reset voice</button>
 		  <button type="button" id="vcRemove" title="No voice lines for this event">Remove voice</button>
 		</div>
+		${WEIGHTED.includes(event) ? `<div class="vc-dim" style="margin-top:4px">${weightNote(event, weight)}</div>` : ""}
 		<div style="margin:6px 0;color:${ok ? "#2f6b5a" : "#b5402a"}">${guide(n)}</div>
 		<div class="vc-picks">${pickedList(v)}</div>
 		${budget()}
@@ -435,11 +462,32 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 				add(gallery.clips.find((c) => c.audio === b.dataset.add));
 	}
 
+	/** Which skills a weighted row speaks for, given the other rows of its event. */
+	function weightNote(event, weight) {
+		const heavier = [1, 2].filter(
+			(w) => w > weight && voices[voiceKey(event, w)]?.clips.length,
+		);
+		const upTo = heavier.length ? WEIGHTS[heavier[0] - 1] : null;
+		const which =
+			weight === 0
+				? upTo
+					? `light skills${upTo === "medium" ? " and medium ones" : ""}`
+					: "every skill"
+				: upTo
+					? `${WEIGHTS[weight]} skills`
+					: `${WEIGHTS[weight]}${weight === 1 ? " and heavy" : ""} skills`;
+		const scene =
+			weight > 0
+				? ` In the scene, ${event} plays as if from a ${WEIGHTS[weight]} skill.`
+				: "";
+		return `Speaks for ${which}: the heaviest of ${esc(event)}, ${esc(voiceKey(event, 1))} and ${esc(voiceKey(event, 2))} that has lines and that the skill reaches speaks.${scene}`;
+	}
+
 	let lastLine = null;
 	Promise.all([loadGallery(), loadFolder()]).then(build);
 
 	return {
-		/** Show the voice of event `name`. */
+		/** Show the voice of row `name` ("slash" or "slash heavy+"). */
 		show(name) {
 			if (name !== current) {
 				view.useCase = null;
@@ -448,7 +496,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 			current = name;
 			build();
 		},
-		/** Whether an event's voice differs from content/game.json. */
+		/** Whether a row's voice differs from content/game.json. */
 		isTuned(name) {
 			return !same(voices[name], VOICES[name]);
 		},
@@ -468,7 +516,7 @@ export function createVoicePicker({ box, audio, store, onChange }) {
 			])) {
 				if (VOICES[name]) voices[name] = clone(VOICES[name]);
 				else delete voices[name];
-				audio.setVoice(name, voices[name] ?? NO_VOICE);
+				audio.setVoice(name, voices[name] ?? null);
 			}
 			const rest = store.load();
 			delete rest.voices;

@@ -119,8 +119,9 @@ const LAYER_CHOICES = {
  * Voice lines (the "voices" list, decision 0010): named after an event, each speaks with a `chance` on that event,
  * picking one of its `clips` (files in assets/sounds/) at random. One voice speaks at a time: a higher `priority`
  * cuts the playing line off, a lower or equal one stays silent. `cooldown` is the shortest time between two lines
- * of this entry. `delay` is how long after the event the line starts, so it can land after the impact. `weight`,
- * for skill events, speaks only for skills at least that heavy.
+ * of this entry. `delay` is how long after the event the line starts, so it can land after the impact. A skill
+ * event can have one entry per `weight` ("slash", "slash medium+", "slash heavy+"): the heaviest one the skill
+ * reaches speaks.
  */
 const VOICE_FIELDS = {
 	name: null,
@@ -135,6 +136,11 @@ const VOICE_FIELDS = {
 export const VOICE_CLIPS = { min: 5, max: 10 };
 /** Events whose value is the weight of the skill that fired them. */
 export const WEIGHTED_EVENTS = ["slash", "shoot", "pulse"];
+const WEIGHT_NAMES = Object.keys(ENUMS.weight);
+
+/** A voice's key: its event, plus " medium+" or " heavy+" for a heavier skill's entry. Matches src/voices.js. */
+export const voiceKey = (name, weight = 0) =>
+	weight ? `${name} ${WEIGHT_NAMES[weight]}+` : name;
 
 function validateVoices(voices, events, problems) {
 	if (voices === undefined) return;
@@ -152,8 +158,9 @@ function validateVoices(voices, events, problems) {
 			);
 			continue;
 		}
-		if (seen.has(v.name)) problems.push(`voices: duplicate name "${v.name}"`);
-		seen.add(v.name);
+		const key = voiceKey(v.name, ENUMS.weight[v.weight] ?? 0);
+		if (seen.has(key)) problems.push(`voices: duplicate "${key}"`);
+		seen.add(key);
 		for (const k of Object.keys(v))
 			if (!(k in VOICE_FIELDS))
 				problems.push(`${where} has unknown field "${k}"`);
@@ -212,7 +219,7 @@ function validateVoices(voices, events, problems) {
 
 /** A voice with every field filled in, and its weight as a number (the value of a skill event). */
 function fullVoice(v) {
-	const out = {};
+	const out = { event: v.name };
 	for (const [k, fallback] of Object.entries(VOICE_FIELDS))
 		if (k !== "name") out[k] = v[k] ?? fallback;
 	out.weight = ENUMS.weight[out.weight];
@@ -822,10 +829,13 @@ export function generate(content) {
 
 	js.push(
 		"",
-		"/** Voice lines by event name (decision 0010), played by src/audio.js. `weight` is a number, as skill events send it. */",
+		'/** Voice lines by key (decision 0010): the event, plus " medium+" or " heavy+" for a heavier skill\'s entry. Played by src/audio.js; `weight` is a number, as skill events send it. */',
 		`export const VOICES = ${JSON.stringify(
 			Object.fromEntries(
-				(content.voices ?? []).map((v) => [v.name, fullVoice(v)]),
+				(content.voices ?? []).map((v) => {
+					const full = fullVoice(v);
+					return [voiceKey(v.name, full.weight), full];
+				}),
 			),
 			null,
 			2,

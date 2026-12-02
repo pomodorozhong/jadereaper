@@ -13,7 +13,7 @@ import {
 } from "./audio.js";
 import { SOUNDS } from "./content.js";
 import { createStage, SCENES, sceneFor } from "./stage.js";
-import { createVoicePicker } from "./voices.js";
+import { createVoicePicker, parseVoiceKey, voiceRows } from "./voices.js";
 
 /** Slider ranges per layer field: [min, max, step]. Frequencies use a log slider (see `logField`). */
 const FIELDS = {
@@ -161,6 +161,10 @@ export function addSoundGallery(audio, store, game) {
 		audio.setSound(name, recipes[name]);
 	}
 	const names = Object.keys(recipes);
+	/** The list's rows: every sound, plus a medium+ and heavy+ row for each skill event's voices. */
+	const rows = voiceRows(names);
+	/** The selected row, and its sound (a weight row shows its event's sound). */
+	let row = names[0];
 	let current = names[0];
 	/** The latest render of the current sound, for drawing; null while it renders. */
 	let render = null;
@@ -189,6 +193,9 @@ export function addSoundGallery(audio, store, game) {
 	#sndList { overflow: auto; display: flex; flex-direction: column; gap: 2px; }
 	#sndList label { display: flex; gap: 4px; align-items: center; padding: 1px 3px; border-radius: 3px; cursor: pointer; }
 	#sndList label.sel { background: #2f6b5a22; font-weight: 600; }
+	/* Not ".sub": the game's style.css has a .sub (a big subtitle). */
+	#sndList label.snd-weight { padding-left: 22px; color: #7a6f5c; }
+	#sndList label.snd-weight.sel { color: ${INK}; }
 	#sndList .tuned::after { content: " •"; color: #b5402a; }
 	#sndMain { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow: auto; }
 	#sndStrip { width: 100%; height: 260px; display: block; }
@@ -260,21 +267,24 @@ export function addSoundGallery(audio, store, game) {
 	};
 
 	const markTuned = () => {
-		for (const el of list.querySelectorAll("[data-name]"))
+		for (const el of list.querySelectorAll("[data-name]")) {
+			const r = el.dataset.name;
 			el.classList.toggle(
 				"tuned",
-				!same(recipes[el.dataset.name], SOUNDS[el.dataset.name]) ||
-					voice.isTuned(el.dataset.name),
+				(r in recipes && !same(recipes[r], SOUNDS[r])) || voice.isTuned(r),
 			);
+		}
 	};
 
 	function buildList() {
 		list.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>Sounds</b></div>
-		${names
-			.map(
-				(n) =>
-					`<label data-name="${n}"><input type="checkbox" data-check="${n}" title="Pick for “Play picked together”"><span>${n.replace("_", " ")}</span></label>`,
-			)
+		${rows
+			.map((r) => {
+				const { event, weight } = parseVoiceKey(r);
+				return weight
+					? `<label data-name="${r}" class="snd-weight" title="The ${event} sound, with its own voice lines for ${r.split(" ")[1]} skills"><span>${r.split(" ")[1]}</span></label>`
+					: `<label data-name="${r}"><input type="checkbox" data-check="${r}" title="Pick for “Play picked together”"><span>${r.replace("_", " ")}</span></label>`;
+			})
 			.join("")}`;
 		for (const el of list.querySelectorAll("label[data-name]"))
 			el.addEventListener("click", (e) => {
@@ -291,15 +301,17 @@ export function addSoundGallery(audio, store, game) {
 		markTuned();
 	}
 
-	function select(name) {
-		current = name;
+	/** Select a row: its sound in the top bar, layers and scene, and its voice in the voice card. */
+	function select(r) {
+		row = r;
+		current = parseVoiceKey(r).event;
 		for (const el of list.querySelectorAll("label[data-name]"))
-			el.classList.toggle("sel", el.dataset.name === name);
+			el.classList.toggle("sel", el.dataset.name === r);
 		burstNote = "";
 		buildTop();
 		buildLayers();
 		buildScene();
-		voice.show(name);
+		voice.show(r);
 		refresh();
 	}
 
@@ -312,9 +324,11 @@ export function addSoundGallery(audio, store, game) {
 		game.showEvent(name, x, y, value);
 		if (!name || (name !== current && !view.others)) return;
 		const stretch = 1 / view.speed;
+		// On a weight row, the scene's skill counts as that heavy, so its voice can be heard here.
+		const weight = name === current ? parseVoiceKey(row).weight : 0;
 		const t = audio.play(name, {
 			stretch,
-			value,
+			value: Math.max(value, weight),
 			speakAlways: voice.always && name === current,
 		});
 		if (t !== null && name === current) playStart = { t, name, stretch };
@@ -430,7 +444,7 @@ export function addSoundGallery(audio, store, game) {
 		top.querySelector("#sndReset").onclick = () => {
 			recipes[current] = clone(SOUNDS[current]);
 			changed(false);
-			select(current);
+			select(row);
 		};
 		top.querySelector("#sndResetAll").onclick = () => {
 			for (const n of names) {
@@ -442,7 +456,7 @@ export function addSoundGallery(audio, store, game) {
 			store.save(rest);
 			voice.resetAll();
 			markTuned();
-			select(current);
+			select(row);
 		};
 		top.querySelector("#sndCopy").onclick = () => {
 			const text = `${soundsJson(recipes)},\n${voice.json()}`;
@@ -922,11 +936,11 @@ export function addSoundGallery(audio, store, game) {
 				)
 			)
 				return;
-			const i = names.indexOf(current);
+			const i = rows.indexOf(row);
 			if (e.code === "Space") play();
 			else if (e.code === "ArrowDown")
-				select(names[Math.min(names.length - 1, i + 1)]);
-			else if (e.code === "ArrowUp") select(names[Math.max(0, i - 1)]);
+				select(rows[Math.min(rows.length - 1, i + 1)]);
+			else if (e.code === "ArrowUp") select(rows[Math.max(0, i - 1)]);
 			else return;
 			e.preventDefault();
 			e.stopImmediatePropagation();

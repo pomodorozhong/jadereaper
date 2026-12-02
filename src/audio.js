@@ -148,6 +148,21 @@ export function pickClip(clips, last, random = Math.random) {
 }
 
 /**
+ * The key of the voice that speaks for event `name` with value `value` (a skill's weight): of the entries for that
+ * event with clips, the heaviest whose weight the value reaches ("slash heavy+" over "slash"). Null when none.
+ */
+export function voiceFor(voices, name, value = 0) {
+	let best = null;
+	for (const [key, v] of Object.entries(voices)) {
+		if ((v.event ?? key) !== name || !v.clips?.length) continue;
+		const w = v.weight ?? 0;
+		if (w <= value && (best === null || w > (voices[best].weight ?? 0)))
+			best = key;
+	}
+	return best;
+}
+
+/**
  * Whether a voice line may start now, given the line playing or last played (`line`: its end time and priority),
  * at audio time `now`. Returns "cut" when it should cut the playing line off.
  */
@@ -263,22 +278,23 @@ export function createAudio() {
 	}
 
 	/**
-	 * Maybe say a voice line for event `name`: on its chance (always with `always`), when the skill's weight
-	 * (`value`) is enough, its cooldown has passed, and the voice is free (decision 0010). Returns the line, or null.
+	 * Maybe say a voice line for event `name`: the entry for the skill's weight (`value`, see `voiceFor`), on its
+	 * chance (always with `always`), when its cooldown has passed and the voice is free (decision 0010). Returns
+	 * the line, or null.
 	 */
 	function speak(name, { stretch = 1, value = 0, always = false } = {}) {
-		const v = voices[name];
-		if (!v?.clips.length) return null;
+		const key = voiceFor(voices, name, value);
+		if (!key) return null;
+		const v = voices[key];
 		const now = ctx.currentTime;
-		if (v.weight > 0 && value < v.weight) return null;
-		if (!always && now - (lastVoice[name] ?? -Infinity) < v.cooldown * stretch)
+		if (!always && now - (lastVoice[key] ?? -Infinity) < v.cooldown * stretch)
 			return null;
 		if (!always && Math.random() >= v.chance) return null;
 		const turn = voiceTurn(line, v.priority, now);
 		if (!turn) return null;
-		const file = pickClip(v.clips, lastClip[name]);
+		const file = pickClip(v.clips, lastClip[key]);
 		if (!file) return null;
-		return startLine(name, v, file, turn === "cut", stretch, v.delay ?? 0);
+		return startLine(key, v, file, turn === "cut", stretch, v.delay ?? 0);
 	}
 
 	/**
@@ -319,12 +335,11 @@ export function createAudio() {
 	return {
 		unlock,
 		play,
-		/** Use a tuned voice for an event, or go back to the default with null. Starts loading its clips. */
-		setVoice(name, voice) {
-			if (voice) voices[name] = voice;
-			else if (VOICES[name]) voices[name] = VOICES[name];
-			else delete voices[name];
-			loadSamples(voices[name]?.clips ?? []);
+		/** Use a tuned voice under `key` ("slash", "slash heavy+"), or none with null. Starts loading its clips. */
+		setVoice(key, voice) {
+			if (voice) voices[key] = voice;
+			else delete voices[key];
+			loadSamples(voices[key]?.clips ?? []);
 		},
 		/**
 		 * Say an event's line now, without its delay (a given clip, or one picked at random), cutting off any line and

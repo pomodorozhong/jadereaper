@@ -33,6 +33,7 @@ test("the voices list writes back as valid JSON that validates and generates the
 	);
 	const voices = {
 		hurt: {
+			event: "hurt",
 			chance: 0.3,
 			priority: 2,
 			gain: 0.8,
@@ -41,7 +42,8 @@ test("the voices list writes back as valid JSON that validates and generates the
 			weight: 0,
 			clips: ["voice-a.mp3", "voice-b.mp3"],
 		},
-		slash: {
+		"slash heavy+": {
+			event: "slash",
 			chance: 0.25,
 			priority: 1,
 			gain: 1,
