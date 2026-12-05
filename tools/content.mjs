@@ -351,7 +351,7 @@ function validateSounds(sounds, events, problems) {
  */
 /**
  * The comic hit effects' numbers (`comic.numbers` in content/game.json), in the order `jr_set_comic` numbers them.
- * Frame counts are 60 Hz simulation steps; sizes are world units; colours are 0..1.
+ * Frame counts are 60 Hz simulation steps (`hold` 5 is film on twos: 2 frames at 24 fps); sizes are world units; colours are 0..1.
  */
 export const COMIC_KEYS = [
 	"hold",

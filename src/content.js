@@ -83,7 +83,7 @@ export const COMIC_KEYS = ["hold","light_drawings","heavy_drawings","kill_drawin
 /** The comic hit effects: `numbers` the core uses, `text` how the SFX words are drawn (src/comic.js). */
 export const COMIC = {
   "numbers": {
-    "hold": 2,
+    "hold": 5,
     "light_drawings": 2,
     "heavy_drawings": 3,
     "kill_drawings": 3,

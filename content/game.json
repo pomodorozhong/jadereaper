@@ -51,7 +51,7 @@
 
   "comic": {
     "numbers": {
-      "hold": 2, "light_drawings": 2, "heavy_drawings": 3, "kill_drawings": 3,
+      "hold": 5, "light_drawings": 2, "heavy_drawings": 3, "kill_drawings": 3,
       "light_stop": 2, "heavy_stop": 4, "kill_stop": 6, "heavy_damage": 16,
       "jitter": 0.6, "shrink": 0.12, "lift": 0.55,
       "burst_size": 46, "burst_spikes": 11, "rays_size": 1.75, "burst_r": 0.98, "burst_g": 0.86, "burst_b": 0.45,

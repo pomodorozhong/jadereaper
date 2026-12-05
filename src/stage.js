@@ -141,16 +141,17 @@ const EVENT_NAMES = Object.fromEntries(
 );
 
 /**
- * Run a scene on the core. `step(dt)` advances it by `dt` seconds of game time, restarting it at the end of its
+ * Run a scene on the core. Each run starts from the same seed, so it replays the same, unless `seeds` is set:
+ * then every restart takes a new one, so random looks (the comic effects' variants and SFX words) differ per loop. `step(dt)` advances it by `dt` seconds of game time, restarting it at the end of its
  * loop, and calls `onEvent(name, x, y, value)` for each event the core sends.
  */
-export function createStage(core, onEvent) {
+export function createStage(core, onEvent, { seeds = false } = {}) {
 	let scene = null;
 	let t = 0;
 	const SEED = 7;
 
 	function restart() {
-		core.jr_stage_begin(SEED);
+		core.jr_stage_begin(seeds ? (Math.random() * 0xffffffff) >>> 0 : SEED);
 		scene.setup(core);
 		t = 0;
 	}

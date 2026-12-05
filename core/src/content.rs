@@ -103,7 +103,7 @@ pub struct ComicTune {
 }
 impl ComicTune {
     pub const DEFAULT: ComicTune = ComicTune {
-        hold: 2.0,
+        hold: 5.0,
         light_drawings: 2.0,
         heavy_drawings: 3.0,
         kill_drawings: 3.0,

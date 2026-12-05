@@ -42,7 +42,7 @@ const RANGES = {
 };
 /** What each number does, for its tooltip. */
 const HELP = {
-	hold: "Frames each drawing is held: 2 is on twos",
+	hold: "60 Hz frames each drawing is held: 5 is film on twos (2 frames at 24 fps)",
 	light_drawings: "Drawings a light hit's marks show",
 	heavy_drawings: "Drawings a heavy hit's burst shows",
 	kill_drawings: "Drawings a kill's burst shows",
@@ -172,9 +172,14 @@ export function addFxGallery(store, game) {
 		hits: 0,
 		note: "",
 	};
-	const stage = createStage(core, (name) => {
-		if (name === "hit") view.hits++;
-	});
+	const stage = createStage(
+		core,
+		(name) => {
+			if (name === "hit") view.hits++;
+		},
+		// A new seed every loop, so a word's chance and each drawing's variant can be judged over a few loops.
+		{ seeds: true },
+	);
 
 	function apply() {
 		applyComic(core, words, tuned);

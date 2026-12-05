@@ -8,7 +8,8 @@
 //!   says where it is (`Game::words`); the host letters the word over it (`src/comic.js`), from `src/i18n.js`.
 //! - Melee swings leave a dry-brush smear behind the cut, and lunges and charges a few speed lines along their path.
 //!
-//! Every effect is a short run of drawings, each held for `hold` frames ("on twos" at 2), not a smooth fade: each
+//! Every effect is a short run of drawings, each held for `hold` 60 Hz frames (5 is film on twos: 2 frames at
+//! 24 fps, about 12 drawings a second), not a smooth fade: each
 //! drawing gets its own variant, a new turn and a slightly smaller size, so repeats never look the same. Effects age
 //! by simulation step, and keep aging through hit-stop, so the frozen frame still pops. The hit-stop itself comes
 //! in steps by tier: `light_stop`, `heavy_stop` and `kill_stop` frames.
