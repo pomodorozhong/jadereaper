@@ -309,10 +309,10 @@ export async function createRenderer(canvas) {
 			touch.touch_spread,
 			touch.touch_mark,
 			touch.touch_width,
-			touch.touch_bursts,
-			touch.touch_arcs,
 			touch.touch_spikes,
-			touch.touch_wobble,
+			touch.touch_inner,
+			touch.touch_gap,
+			touch.touch_missing,
 		]);
 		device.queue.writeBuffer(globalsBuf, 0, globals);
 		const n = Math.min(count, MAX_INSTANCES);

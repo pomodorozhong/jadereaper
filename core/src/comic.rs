@@ -1,9 +1,9 @@
-//! Comic hit effects (#69): one small drawing laid over the scene where a hard hit lands, after the hand-drawn
+//! Comic hit effects (#69): one small drawing laid over the scene where a hit lands, after the hand-drawn
 //! effects of comic books and the Spider-Verse films, restyled as paper and ink. Every hit gets exactly one, picked
 //! by its damage alone, whether or not it kills:
 //!
-//! - Under `star_damage`: touch marks, a few small hand-drawn strokes round the point of contact (little open bursts,
-//!   short paired arcs and spark flicks, like the marks where Peni touches Noir's arm in Into the Spider-Verse).
+//! - Under `star_damage`: touch marks, a few small star outlines round the point of contact whose spikes don't join
+//!   up (like the marks where Peni touches Noir's arm in Into the Spider-Verse).
 //!   Their shape is set by the `touch_*` numbers, drawn by the shader from its globals (see `src/renderer.js`); as
 //!   flat ink, or with `touch_paper` as strokes cut from paper with a white margin.
 //! - From `star_damage`: a small star cut from plain paper, instead of the marks.
