@@ -25,6 +25,9 @@ struct Globals {
   fade_dist: f32,  // puppet heights away from the camera, from its ground point, for the full shift
   fade_tone: f32,  // what far paper shifts towards: 0 the ground, 1 shade
   fade_curve: f32, // the ramp's shape: the shift grows as (distance / fade_dist) to this power
+  // The comic hit effect's touch marks (comic.numbers touch_* in content/game.json, tuned in ?fx):
+  touch_a: vec4f,  // stroke width (world units), spikes, dip radius (share of the tips'), gap next to each dip
+  touch_b: vec4f,  // share of spikes left out, then unused
 };
 
 // The instance's part is id + 64 * pose (core/src/defs.rs, PART_SLOTS), so traced parts show their own
@@ -114,6 +117,33 @@ fn sdHeart(p0: vec2f) -> f32 {
     return sqrt(dot2(p - vec2f(0.25, 0.75))) - 0.35355;
   }
   return sqrt(min(dot2(p - vec2f(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
+}
+
+// Touch marks (comic hit effects, core/src/comic.rs): small stars drawn round the point of contact, like the marks
+// where Peni touches Noir's arm in Into the Spider-Verse. The core places, sizes and turns each star; this draws one.
+// Its outline never closes: every spike is two short strokes meeting at its tip, and they stop short of the dips
+// between spikes, so neighbouring spikes do not join. q is in the star's unit space (tips at about 1); the seed picks
+// the spikes' lengths and which are left out. Returns the distance to the nearest stroke's centre line in those units
+// (the caller gives the stroke its width).
+fn touchMarks(q: vec2f, seed: f32) -> f32 {
+  let spikes = i32(clamp(round(G.touch_a.y), 3.0, 16.0));
+  let inner = G.touch_a.z;    // the dips' radius, as a share of the tips'
+  let gap = G.touch_a.w;      // share of each stroke left out next to the dip
+  let missing = G.touch_b.x;  // share of spikes left out
+  let step = 6.2831853 / f32(spikes);
+  var d = 1e3;
+  for (var i = 0; i < spikes; i++) {
+    let fi = f32(i);
+    if (hash21(vec2f(fi, seed * 67.0)) < missing) { continue; }
+    let ta = fi * step;
+    let tip = vec2f(cos(ta), sin(ta)) * (0.75 + 0.25 * hash21(vec2f(fi + 5.0, seed * 71.0)));
+    let lo = vec2f(cos(ta - step * 0.5), sin(ta - step * 0.5)) * inner;
+    let hi = vec2f(cos(ta + step * 0.5), sin(ta + step * 0.5)) * inner;
+    // Each stroke runs from the tip towards a dip and stops `gap` of the way short of it.
+    d = min(d, sdSeg(q, tip, mix(lo, tip, gap)));
+    d = min(d, sdSeg(q, tip, mix(hi, tip, gap)));
+  }
+  return d;
 }
 
 // d: signed distance in world units. ink: 0..1 drawn in ink. light: 0..1 drawn in paper white.
@@ -291,6 +321,21 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       let n = normalize(vec2f(1.92, -0.7));   // outward normal of the side from the tip (0, -1) to (0.7, 0.92)
       s.d = max(q.y - 0.92, dot(vec2f(ax, q.y + 1.0), n)) * m;
       s.light = 0.55 * dab(sdSeg(q, vec2f(-0.12, 0.6), vec2f(-0.04, -0.55)) - 0.07);
+    }
+    // Comic hit effects (core/src/comic.rs). Each drawing has its own seed, so each looks a little different.
+    case P_BURST { // an impact star cut from plain paper; seed: spikes + variant (0..1)
+      let n = max(floor(seed), 5.0);
+      let v = fract(seed);
+      let ang = atan2(q.y, q.x) + 3.14159265;
+      let f = ang / 6.2831853 * n;
+      let edge = abs(fract(f) * 2.0 - 1.0);   // 1 at a spike's tip, 0 between two
+      let tip = 0.72 + 0.28 * hash21(vec2f(round(f) % n, v * 61.0));
+      let r = mix(0.46, tip, pow(edge, 1.6));
+      s.d = (length(q) - r) * m * 0.75;
+    }
+    case P_TOUCH, P_TOUCH_CUT { // touch marks round a contact; their shape is G.touch_a and G.touch_b
+      // Strokes are never thinner than 1.5 pixels, so small marks still read.
+      s.d = touchMarks(q, seed) * m - max(G.touch_a.x, 1.5 * G.px);
     }
     case P_GROUND_SHADOW { // soft ground shadow
       s.d = (length(q) - 0.6) * m;

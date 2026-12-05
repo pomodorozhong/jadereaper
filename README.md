@@ -81,6 +81,7 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/input.js` | Keyboard and gamepad |
 | `src/audio.js` | Sound effects, played from the recipes in `content/game.json`: synthesized layers, plus short MP3 samples from `assets/sounds/` |
 | `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes and uploading samples |
+| `src/fxgallery.js` | The comic effects gallery (`?fx`) for tuning the hit effects (`core/src/comic.rs`) and hit-stop |
 | `src/voices.js` | The sound gallery's voice-line picker: chance, priority and 5 to 10 clips per event, picked from the clip gallery |
 | `src/stage.js` | The sound gallery's scenes, replayed by the core (`core/src/stage.rs`) |
 | `src/ui.js` | Screens, HUD, menu focus |
@@ -153,6 +154,7 @@ Most content is data in `content/game.json`; run `./build.sh` after changing it.
 - New text: add a key to every language in `src/i18n.js`, then use `t(key)` in code or a `data-i18n` attribute in `index.html`. Missing keys fall back to English.
 - New language: add its code to `LANGS` and a table to `STRINGS` in `src/i18n.js`, and to start new players in it, set `DEFAULT_LANG`.
 - New part shape: add a part to `parts` in `content/game.json` and a `case P_<NAME>` in `shape()` in `src/shader.wgsl`; a part without a case is drawn as an ellipse.
+- Comic hit effects (touch marks and their shape, the paper star and hit-stop): tune them in the comic effects gallery (`?fx`), press "Copy values" and paste the `comic` block over the one in `content/game.json`.
 - New or changed sound: tune it in the sound gallery (`?sounds`), press "Copy values" and paste the list over `sounds` in `content/game.json`. A new event needs a sound of the same name there; the menus use `ui` and `confirm`.
 - Recorded sound: with `npm start` running and ffmpeg installed, drop the file on the sound gallery (or press "+ sample") and pick its license, `own` or `CC0`. The server converts it to mono MP3, saves it into `assets/sounds/` and lists it in `assets/sounds/SOURCES.md`; commit both along with the copied values. Files are limited to 200 KB each and 2 MB in all ([decision 0009](docs/decisions/0009-audio-files-for-sounds.md)).
 - Voice lines: in the sound gallery, select an event and press "+ Add voice lines". With `npm start`, ffmpeg and a checkout of `jipandan-clip-gallary` next to this one (or `CLIP_GALLERY` set to it), the card lists that event's clips from the clip gallery by use case: listen, add the best 5 to 10, and set how often the event speaks and its priority. "Copy values" copies the `voices` list with the `sounds` list; commit the new `voice-*.mp3` files and `SOURCES.md` with them, and delete any voice file you removed again ([decision 0010](docs/decisions/0010-voice-lines.md)).

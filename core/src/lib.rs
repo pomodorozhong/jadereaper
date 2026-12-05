@@ -13,6 +13,7 @@ pub mod anim;
 pub mod boss;
 pub mod bot;
 pub mod cards;
+pub mod comic;
 #[rustfmt::skip] // written by tools/content.mjs, which owns its layout
 pub mod content;
 pub mod defs;
@@ -57,6 +58,7 @@ pub extern "C" fn jr_reset(seed: u32) {
         g().sheet_pose,
         g().spin_tune,
     );
+    let comic = g().comic_tune;
     *g() = Game::new(seed);
     g().set_view(w, h);
     g().set_boil(fps, poses);
@@ -66,6 +68,7 @@ pub extern "C" fn jr_reset(seed: u32) {
     g().debug_spin = spin;
     g().sheet_pose = sheet;
     g().spin_tune = tune;
+    g().comic_tune = comic;
 }
 
 /// Start a new run.
@@ -144,6 +147,17 @@ pub extern "C" fn jr_set_pose(rig: u32, field: u32, value: f32) {
 #[no_mangle]
 pub extern "C" fn jr_set_spin(field: u32, value: f32) {
     if let Some(v) = g().spin_tune.field_mut(field as usize) {
+        if value.is_finite() {
+            *v = value;
+        }
+    }
+}
+
+/// Tune the comic hit effects from ?fx: set the `field`th number of `ComicTune` (in `ComicTune::KEYS` order).
+/// Only the hit-stop numbers change the run.
+#[no_mangle]
+pub extern "C" fn jr_set_comic(field: u32, value: f32) {
+    if let Some(v) = g().comic_tune.field_mut(field as usize) {
         if value.is_finite() {
             *v = value;
         }

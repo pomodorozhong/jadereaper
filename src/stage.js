@@ -66,6 +66,38 @@ export const SCENES = {
 		},
 		input: [press(0.35, BUTTON.SKILL3, 1, 0)],
 	},
+	// Scenes for the comic hit effects in ?fx (#69); they show no sound of their own.
+	cleave: {
+		label: "Cleave hits a brute (42 damage: paper star)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("cleave"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("brute"), 80, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
+	},
+	cleave_kill: {
+		label: "Cleave kills a blot (a kill: a bigger paper star)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("cleave"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 80, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
+	},
+	lunge_through: {
+		label: "Lunge through two blots (18 damage: touch marks)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 70, -6, 0, 1);
+			core.jr_stage_enemy(kind("blot"), 130, 8, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL2, 100, 0)],
+	},
 	lunge: {
 		label: "A blot lunges at the player",
 		sounds: ["strike", "hurt"],
@@ -109,16 +141,17 @@ const EVENT_NAMES = Object.fromEntries(
 );
 
 /**
- * Run a scene on the core. `step(dt)` advances it by `dt` seconds of game time, restarting it at the end of its
+ * Run a scene on the core. Each run starts from the same seed, so it replays the same, unless `seeds` is set:
+ * then every restart takes a new one, so random looks (the comic effects' variants and SFX words) differ per loop. `step(dt)` advances it by `dt` seconds of game time, restarting it at the end of its
  * loop, and calls `onEvent(name, x, y, value)` for each event the core sends.
  */
-export function createStage(core, onEvent) {
+export function createStage(core, onEvent, { seeds = false } = {}) {
 	let scene = null;
 	let t = 0;
 	const SEED = 7;
 
 	function restart() {
-		core.jr_stage_begin(SEED);
+		core.jr_stage_begin(seeds ? (Math.random() * 0xffffffff) >>> 0 : SEED);
 		scene.setup(core);
 		t = 0;
 	}

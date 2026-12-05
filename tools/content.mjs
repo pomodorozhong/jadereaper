@@ -240,6 +240,21 @@ function fullLayer(layer) {
 	return out;
 }
 
+function validateComic(comic, problems) {
+	const n = comic?.numbers;
+	if (!n || typeof n !== "object") {
+		problems.push('"comic" needs a "numbers" object');
+		return;
+	}
+	for (const k of COMIC_KEYS)
+		if (!isNum(n[k])) problems.push(`comic.numbers: "${k}" should be a number`);
+	for (const k of Object.keys(n))
+		if (!COMIC_KEYS.includes(k))
+			problems.push(`comic.numbers has unknown field "${k}"`);
+	for (const k of Object.keys(comic))
+		if (k !== "numbers") problems.push(`comic has unknown field "${k}"`);
+}
+
 function validateSounds(sounds, events, problems) {
 	if (sounds === undefined) return;
 	if (!Array.isArray(sounds)) {
@@ -329,6 +344,59 @@ function validateSounds(sounds, events, problems) {
  * A rig's 3D pose numbers (`SheetPose` in core/src/rigs.rs), in the order the ?debug panel's setter numbers them.
  * Angles are in radians, lifts in world units. A rig without them (the bosses, for now) stays flat.
  */
+/**
+ * The comic hit effects' numbers (`comic.numbers` in content/game.json), in the order `jr_set_comic` numbers them.
+ * Frame counts are 60 Hz simulation steps (`hold` 5 would be film on twos: 2 frames at 24 fps); sizes are world units; colours are 0..1.
+ */
+export const COMIC_KEYS = [
+	"hold",
+	"touch_drawings",
+	"star_drawings",
+	"star_hold",
+	"light_stop",
+	"heavy_stop",
+	"star_stop",
+	"kill_stop",
+	"heavy_damage",
+	"star_damage",
+	"kill_size",
+	"jitter",
+	"shrink",
+	"lift",
+	"touch_size",
+	"ink",
+	"touch_paper",
+	"touch_r",
+	"touch_g",
+	"touch_b",
+	"touch_count",
+	"touch_spread",
+	"touch_mark",
+	"touch_width",
+	"touch_spikes",
+	"touch_inner",
+	"touch_gap",
+	"touch_missing",
+	"touch_settle",
+	"touch_move",
+	"touch_resize",
+	"touch_spin",
+	"touch_reshape",
+	"touch_pop",
+	"touch_stagger",
+	"star_size",
+	"star_spikes",
+	"star_settle",
+	"star_move",
+	"star_resize",
+	"star_spin",
+	"star_reshape",
+	"star_pop",
+	"star_r",
+	"star_g",
+	"star_b",
+];
+
 export const SHEET_KEYS = [
 	"aim",
 	"charge",
@@ -485,9 +553,14 @@ export function validate(content) {
 	}
 	const extra = Object.keys(content ?? {}).filter(
 		(k) =>
-			!["parts", "events", "sounds", "voices", ...Object.keys(TABLES)].includes(
-				k,
-			),
+			![
+				"parts",
+				"events",
+				"comic",
+				"sounds",
+				"voices",
+				...Object.keys(TABLES),
+			].includes(k),
 	);
 	for (const k of extra) problems.push(`unknown top-level list "${k}"`);
 	if (problems.length) return problems;
@@ -507,6 +580,7 @@ export function validate(content) {
 				problems.push(`parts: "${p.name}" has unknown field "${k}"`);
 	}
 	unique("events", content.events, null);
+	validateComic(content.comic, problems);
 	validateSounds(content.sounds, content.events, problems);
 	validateVoices(content.voices, content.events, problems);
 	for (const table of Object.keys(TABLES)) unique(table, content[table]);
@@ -750,6 +824,27 @@ export function generate(content) {
 		"/// A rig's 3D pose numbers by name, in the order `jr_set_pose` numbers them.",
 		`pub const SHEET_KEYS: [&str; ${SHEET_KEYS.length}] = [${SHEET_KEYS.map((k) => JSON.stringify(k)).join(", ")}];`,
 	);
+	rs.push(
+		"",
+		"/// The comic hit effects' numbers (`comic.numbers`), in the order `jr_set_comic` numbers them: see `crate::comic`.",
+		"#[derive(Clone, Copy, Debug, PartialEq)]",
+		"pub struct ComicTune {",
+		...COMIC_KEYS.map((k) => `    pub ${k}: f32,`),
+		"}",
+		"impl ComicTune {",
+		"    pub const DEFAULT: ComicTune = ComicTune {",
+		...COMIC_KEYS.map((k) => `        ${k}: ${f32(content.comic.numbers[k])},`),
+		"    };",
+		`    pub const KEYS: [&'static str; ${COMIC_KEYS.length}] = [${COMIC_KEYS.map((k) => JSON.stringify(k)).join(", ")}];`,
+		"    /// A number by its index in `KEYS`, for the ?fx setter.",
+		"    pub fn field_mut(&mut self, i: usize) -> Option<&mut f32> {",
+		"        Some(match i {",
+		...COMIC_KEYS.map((k, i) => `            ${i} => &mut self.${k},`),
+		"            _ => return None,",
+		"        })",
+		"    }",
+		"}",
+	);
 	rs.push("", "// Event types, read by the host for sound and damage numbers.");
 	content.events.forEach((e, i) => {
 		rs.push(`pub const EV_${upper(e)}: f32 = ${f32(i + 1)};`);
@@ -795,6 +890,11 @@ export function generate(content) {
 		"",
 		"/** A rig's 3D pose numbers by name, in the order jr_set_pose numbers them. */",
 		`export const SHEET_KEYS = ${JSON.stringify(SHEET_KEYS)};`,
+		"",
+		"/** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */",
+		`export const COMIC_KEYS = ${JSON.stringify(COMIC_KEYS)};`,
+		"/** The comic hit effects' numbers (`numbers`), which the core uses. */",
+		`export const COMIC = ${JSON.stringify(content.comic, null, 2)};`,
 	);
 	for (const table of Object.keys(TABLES)) {
 		js.push(

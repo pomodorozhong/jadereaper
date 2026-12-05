@@ -264,6 +264,9 @@ pub struct Game {
     /// The shortest warning any hit on the player has had, for tests.
     pub min_warned: f32,
     pub fx: Vec<Fx>,
+    /// Comic hit effects (`crate::comic`) and their numbers.
+    pub comics: Vec<crate::comic::Comic>,
+    pub comic_tune: crate::content::ComicTune,
     pub corpses: Vec<Corpse>,
     pub choices: [i32; 3],
     pub kills: u32,
@@ -376,6 +379,8 @@ impl Game {
             bubble_t: 0.0,
             min_warned: f32::INFINITY,
             fx: Vec::with_capacity(MAX_FX),
+            comics: Vec::with_capacity(crate::comic::MAX_COMICS),
+            comic_tune: crate::content::ComicTune::DEFAULT,
             corpses: Vec::with_capacity(16),
             mods: [SkillMods::default(); 3],
             stats: Stats::default(),
@@ -537,6 +542,8 @@ impl Game {
 
     fn step(&mut self, dt: f32) {
         self.steps += 1;
+        // Comic effects keep drawing through hit-stop, so the frozen frame still shows them.
+        self.tick_comics();
         if self.hitstop > 0.0 {
             self.hitstop -= dt;
             return;
