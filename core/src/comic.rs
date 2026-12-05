@@ -27,8 +27,8 @@ pub const MAX_COMICS: usize = 64;
 /// width, half height, rotation (radians), which word (0..1, scaled by the host to its word list), tier (1 heavy,
 /// 2 kill), and the drawing's index.
 pub const WORD_FLOATS: usize = 8;
-/// The contact marks' ink.
-const INK: [f32; 4] = [0.17, 0.15, 0.13, 0.92];
+/// The ink of the marks, rays and speed lines; `ink` sets how strong.
+const INK: [f32; 4] = [0.17, 0.15, 0.13, 1.0];
 
 /// How hard a hit was, which picks its effects and its hit-stop.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -165,6 +165,25 @@ impl Game {
                 m.rot = back;
                 self.add_comic(m);
             }
+            // With neither the star nor the rays, a heavy hit leaves bigger contact marks instead.
+            Tier::Heavy | Tier::Kill if t.star <= 0.0 && t.rays_size < 1.0 => {
+                let n = if tier == Tier::Kill {
+                    t.kill_drawings
+                } else {
+                    t.heavy_drawings
+                };
+                let mut m = Comic::new(
+                    ComicKind::Marks,
+                    cx,
+                    cy,
+                    z,
+                    t.marks_size * 1.4 * big.sqrt(),
+                    frames(n),
+                    seed,
+                );
+                m.rot = back;
+                self.add_comic(m);
+            }
             Tier::Heavy | Tier::Kill => {
                 let (size, n) = if tier == Tier::Kill {
                     (t.burst_size * 1.2, t.kill_drawings)
@@ -269,6 +288,8 @@ impl Game {
         self.words.clear();
         let t = self.comic_tune;
         let hold = frames(t.hold);
+        // The ink of marks, rays and speed lines, as strong as `ink`.
+        let ink = [INK[0], INK[1], INK[2], t.ink.clamp(0.0, 1.0)];
         for i in 0..self.comics.len() {
             let c = self.comics[i];
             let k = c.age / hold;
@@ -280,7 +301,7 @@ impl Game {
             let (x, y) = (c.x, c.y - c.z);
             match c.kind {
                 ComicKind::Marks => {
-                    let n = t.marks_count.round().clamp(1.0, 8.0) as u32;
+                    let n = t.marks_count.round().clamp(0.0, 8.0) as u32;
                     let len = c.size * scale;
                     // Ticks fan out round the side the hit came from, each a short curved stroke pointing away.
                     for j in 0..n {
@@ -303,29 +324,37 @@ impl Game {
                             P_TICKS,
                             0.0,
                             vary(c.seed, k, 30.0 + j as f32),
-                            c.color,
+                            ink,
                         );
                     }
-                    let cr = len * 0.5;
-                    self.put(x, y, cr, cr, turn * 3.0, P_CRACK, 0.0, dseed, c.color);
+                    if t.crack > 0.0 {
+                        let cr = len * 0.5;
+                        self.put(x, y, cr, cr, turn * 3.0, P_CRACK, 0.0, dseed, ink);
+                    }
                 }
                 ComicKind::Burst => {
                     let r = c.size * scale;
                     let rays = r * t.rays_size;
                     // Spike count and how the zigzag sits come from the seed; the count rides in the ray seed.
                     let spikes = t.burst_spikes.round().clamp(5.0, 24.0);
-                    self.put(x, y, rays, rays, c.rot + turn, P_RAYS, 0.0, dseed, INK);
-                    self.put(
-                        x,
-                        y,
-                        r,
-                        r,
-                        c.rot + turn * 1.5,
-                        P_BURST,
-                        0.0,
-                        spikes + dseed * 0.99,
-                        c.color,
-                    );
+                    if t.rays_size >= 1.0 {
+                        self.put(x, y, rays, rays, c.rot + turn, P_RAYS, 0.0, dseed, ink);
+                    }
+                    if t.star > 0.0 {
+                        // A negative seed draws the star with no zigzag inked inside.
+                        let zig = if t.zigzag > 0.0 { 1.0 } else { -1.0 };
+                        self.put(
+                            x,
+                            y,
+                            r,
+                            r,
+                            c.rot + turn * 1.5,
+                            P_BURST,
+                            0.0,
+                            zig * (spikes + dseed * 0.99),
+                            c.color,
+                        );
+                    }
                 }
                 ComicKind::Word => {
                     // The word swells in over its first drawing, then holds with small turns.
@@ -352,7 +381,7 @@ impl Game {
                         0.0,
                         // The line count rides in the seed, like the burst's spikes.
                         t.speed_count.round().clamp(1.0, 16.0) + dseed * 0.99,
-                        INK,
+                        ink,
                     );
                 }
                 ComicKind::Smear => {

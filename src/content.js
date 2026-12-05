@@ -79,7 +79,7 @@ export const EVENT = {
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
 
 /** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
-export const COMIC_KEYS = ["hold","light_drawings","heavy_drawings","kill_drawings","light_stop","heavy_stop","kill_stop","heavy_damage","jitter","shrink","lift","burst_size","burst_spikes","rays_size","burst_r","burst_g","burst_b","marks_size","marks_count","speed_lines","speed_count","speed_len","smear","smear_drawings","word_kill","word_heavy","word_gap","word_drawings","word_w","word_h","word_lift","word_r","word_g","word_b"];
+export const COMIC_KEYS = ["hold","light_drawings","heavy_drawings","kill_drawings","light_stop","heavy_stop","kill_stop","heavy_damage","jitter","shrink","lift","burst_size","burst_spikes","rays_size","burst_r","burst_g","burst_b","marks_size","marks_count","crack","star","zigzag","ink","speed_lines","speed_count","speed_len","smear","smear_drawings","word_kill","word_heavy","word_gap","word_drawings","word_w","word_h","word_lift","word_r","word_g","word_b"];
 /** The comic hit effects: `numbers` the core uses, `text` how the SFX words are drawn (src/comic.js). */
 export const COMIC = {
   "numbers": {
@@ -102,6 +102,10 @@ export const COMIC = {
     "burst_b": 0.86,
     "marks_size": 20,
     "marks_count": 3,
+    "crack": 1,
+    "star": 1,
+    "zigzag": 1,
+    "ink": 0.92,
     "speed_lines": 1,
     "speed_count": 7,
     "speed_len": 1,

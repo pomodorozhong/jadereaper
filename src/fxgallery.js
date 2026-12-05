@@ -24,9 +24,13 @@ const RANGES = {
 	lift: [0, 1.5, 0.05, "Each drawing"],
 	burst_size: [10, 120, 1, "Impact burst"],
 	burst_spikes: [5, 24, 1, "Impact burst"],
-	rays_size: [1, 3, 0.05, "Impact burst"],
+	rays_size: [0, 3, 0.05, "Impact burst"],
 	marks_size: [6, 60, 1, "Contact marks"],
-	marks_count: [1, 8, 1, "Contact marks"],
+	marks_count: [0, 8, 1, "Contact marks"],
+	crack: [0, 1, 1, "Contact marks"],
+	star: [0, 1, 1, "Impact burst"],
+	zigzag: [0, 1, 1, "Impact burst"],
+	ink: [0, 1, 0.05, "Each drawing"],
 	speed_lines: [0, 1, 1, "Swings"],
 	speed_count: [1, 16, 1, "Swings"],
 	speed_len: [0.2, 2, 0.05, "Swings"],
@@ -55,9 +59,14 @@ const HELP = {
 	lift: "How high up the body the hit lands, in body heights",
 	burst_size: "Radius of the paper star",
 	burst_spikes: "Spikes on the paper star",
-	rays_size: "Reach of the ink rays, as a multiple of the star",
+	rays_size:
+		"Reach of the ink rays, as a multiple of the star (under 1: no rays)",
 	marks_size: "Length of the contact ticks",
-	marks_count: "Ticks per light hit",
+	marks_count: "Ticks per light hit (0 for none)",
+	crack: "A small ink crack under the ticks (0 off)",
+	star: "The paper star (0 off). With no star and rays under 1, heavy hits leave bigger ticks instead",
+	zigzag: "The zigzag inked inside the star (0 off)",
+	ink: "How strong the ink of ticks, rays and speed lines is",
 	speed_lines: "Speed lines on lunges and charges (0 off)",
 	speed_count: "Lines in a set",
 	speed_len: "Length of the lines, as a share of the path",
@@ -94,6 +103,117 @@ const TEXT_RANGES = {
 	],
 };
 const SPEEDS = [1, 0.5, 0.25];
+const NO_WORDS = { word_kill: 0, word_heavy: 0 };
+const NO_SWINGS = { smear: 0, speed_lines: 0 };
+/**
+ * Whole looks to start tuning from, each a set of numbers and lettering over the defaults in content/game.json.
+ * Picking one replaces every tuned number and the lettering; the word lists stay.
+ */
+export const PRESETS = {
+	default: { label: "Default", tip: "The defaults in content/game.json" },
+	ink_rays: {
+		label: "Ink rays",
+		tip: "No paper: heavy hits get a small ring of ink rays; no words",
+		numbers: {
+			star: 0,
+			rays_size: 1.3,
+			burst_size: 22,
+			ink: 0.75,
+			...NO_WORDS,
+		},
+	},
+	paper_star: {
+		label: "Paper star",
+		tip: "A small plain paper star with no ink inside it and no rays; no words",
+		numbers: {
+			zigzag: 0,
+			rays_size: 0,
+			burst_size: 18,
+			burst_spikes: 9,
+			...NO_WORDS,
+		},
+	},
+	ticks: {
+		label: "Ticks only",
+		tip: "Every hit leaves a few ink ticks, bigger on heavy hits; no burst, smear, lines or words",
+		numbers: {
+			star: 0,
+			rays_size: 0,
+			marks_size: 16,
+			crack: 0,
+			ink: 0.7,
+			...NO_SWINGS,
+			...NO_WORDS,
+		},
+	},
+	whisper: {
+		label: "Whisper",
+		tip: "Faint, tiny ink rays and two ticks, held briefly; no smear, lines or words",
+		numbers: {
+			star: 0,
+			rays_size: 1.15,
+			burst_size: 16,
+			marks_size: 12,
+			marks_count: 2,
+			crack: 0,
+			ink: 0.45,
+			hold: 3,
+			kill_drawings: 2,
+			...NO_SWINGS,
+			...NO_WORDS,
+		},
+	},
+	kills_only: {
+		label: "Kills only",
+		tip: "Nothing on ordinary hits; a kill gets the burst and sometimes a word",
+		numbers: { heavy_damage: 999, marks_count: 0, crack: 0, ...NO_SWINGS },
+	},
+	hit_stop: {
+		label: "Hit stop only",
+		tip: "No drawings at all, only the freeze on contact: the baseline to compare with",
+		numbers: {
+			star: 0,
+			rays_size: 0,
+			marks_count: 0,
+			crack: 0,
+			...NO_SWINGS,
+			...NO_WORDS,
+		},
+	},
+	loud: {
+		label: "Loud (first try)",
+		tip: "The first version: big gold stars, vermilion words, turning and shrinking drawings",
+		numbers: {
+			hold: 5,
+			heavy_drawings: 3,
+			jitter: 0.6,
+			shrink: 0.12,
+			lift: 0.55,
+			burst_size: 46,
+			rays_size: 1.75,
+			burst_r: 0.98,
+			burst_g: 0.86,
+			burst_b: 0.45,
+			marks_size: 32,
+			word_kill: 0.6,
+			word_heavy: 0.2,
+			word_drawings: 9,
+			word_w: 64,
+			word_h: 40,
+			word_lift: 46,
+			word_r: 0.86,
+			word_g: 0.33,
+			word_b: 0.24,
+		},
+		text: {
+			fill: "#fffdf6",
+			stroke: "#2b2622",
+			stroke_width: 5,
+			tilt: 0.22,
+			wobble: 0.18,
+		},
+	},
+};
 const STEP = 1 / 60;
 const INK = "#2b2622";
 const FAINT = "#b9ae95";
@@ -468,7 +588,14 @@ export function addFxGallery(store, game) {
 		<span>${SPEEDS.map((v) => `<button type="button" data-speed="${v}" class="${v === view.speed ? "on" : ""}" title="Run the scene at ${v * 100}% speed">${v === 1 ? "1×" : v === 0.5 ? "½×" : "¼×"}</button>`).join(" ")}</span>
 		<button type="button" id="fxPause">${view.paused ? "▶ Run" : "❚❚ Pause"}</button>
 		<button type="button" id="fxStep" title="Step one frame (1/60 s of game time); pauses the scene">+1 frame</button>
-		<button type="button" id="fxRestart" title="Start the scene again">↺ Restart</button>`;
+		<button type="button" id="fxRestart" title="Start the scene again">↺ Restart</button>
+		<div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>Look</b>
+		${Object.entries(PRESETS)
+			.map(
+				([k, p]) =>
+					`<button type="button" data-preset="${k}" class="${view.preset === k ? "on" : ""}" title="${p.tip}">${p.label}</button>`,
+			)
+			.join("")}</div>`;
 		bar.querySelector("#fxScenePick").onchange = (e) => {
 			view.scene = e.target.value;
 			stage.set(view.scene);
@@ -488,6 +615,16 @@ export function addFxGallery(store, game) {
 			buildBar();
 		};
 		bar.querySelector("#fxRestart").onclick = () => stage.restart();
+		for (const b of bar.querySelectorAll("[data-preset]"))
+			b.onclick = () => {
+				const p = PRESETS[b.dataset.preset];
+				view.preset = b.dataset.preset;
+				tuned.numbers = { ...COMIC.numbers, ...(p.numbers ?? {}) };
+				tuned.text = { ...COMIC.text, ...(p.text ?? {}) };
+				changed();
+				buildSide();
+				buildBar();
+			};
 	}
 
 	function placeCanvas() {

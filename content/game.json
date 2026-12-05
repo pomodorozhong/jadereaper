@@ -55,7 +55,7 @@
       "light_stop": 2, "heavy_stop": 4, "kill_stop": 6, "heavy_damage": 16,
       "jitter": 0, "shrink": 0, "lift": 0.35,
       "burst_size": 26, "burst_spikes": 11, "rays_size": 1.45, "burst_r": 0.97, "burst_g": 0.94, "burst_b": 0.86,
-      "marks_size": 20, "marks_count": 3,
+      "marks_size": 20, "marks_count": 3, "crack": 1, "star": 1, "zigzag": 1, "ink": 0.92,
       "speed_lines": 1, "speed_count": 7, "speed_len": 1, "smear": 1, "smear_drawings": 2,
       "word_kill": 0.35, "word_heavy": 0.1, "word_gap": 0.4, "word_drawings": 6,
       "word_w": 30, "word_h": 25, "word_lift": 36, "word_r": 0.95, "word_g": 0.92, "word_b": 0.84

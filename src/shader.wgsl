@@ -293,9 +293,10 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       s.light = 0.55 * dab(sdSeg(q, vec2f(-0.12, 0.6), vec2f(-0.04, -0.55)) - 0.07);
     }
     // Comic hit effects (core/src/comic.rs). Each drawing has its own seed, so each looks a little different.
-    case P_BURST { // an impact star cut from coloured paper, a zigzag inked inside; seed: spikes + variant (0..1)
-      let n = max(floor(seed), 5.0);
-      let v = fract(seed);
+    case P_BURST { // an impact star cut from coloured paper, a zigzag inked inside; seed: spikes + variant (0..1),
+      // negative for a plain star with no zigzag
+      let n = max(floor(abs(seed)), 5.0);
+      let v = fract(abs(seed));
       let ang = atan2(q.y, q.x) + 3.14159265;
       let f = ang / 6.2831853 * n;
       let edge = abs(fract(f) * 2.0 - 1.0);   // 1 at a spike's tip, 0 between two
@@ -305,8 +306,10 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       // The zigzag: a smaller star at twice the spikes, as an ink line.
       let e2 = abs(fract(f * 2.0 + 0.5 * v) * 2.0 - 1.0);
       let r2 = mix(0.2, 0.36, e2);
-      s.ink = 0.95 * dab((abs(length(q) - r2) - 0.035) * 3.0);
-      s.light = 0.6 * dab(length(q) - 0.14);
+      if (seed > 0.0) {
+        s.ink = 0.95 * dab((abs(length(q) - r2) - 0.035) * 3.0);
+        s.light = 0.6 * dab(length(q) - 0.14);
+      }
     }
     case P_RAYS { // sharp ink rays round an impact ("uni flash"), uneven in length and angle
       var d = 1e3;
