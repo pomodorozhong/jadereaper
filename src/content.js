@@ -76,13 +76,14 @@ export const EVENT = {
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
 
 /** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
-export const COMIC_KEYS = ["hold","touch_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","touch_size","ink","touch_paper","touch_r","touch_g","touch_b","touch_count","touch_spread","touch_mark","touch_width","touch_spikes","touch_inner","touch_gap","touch_missing","touch_settle","touch_move","touch_resize","touch_spin","touch_reshape","touch_pop","touch_stagger","star_size","star_spikes","star_r","star_g","star_b"];
+export const COMIC_KEYS = ["hold","touch_drawings","star_drawings","star_hold","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","touch_size","ink","touch_paper","touch_r","touch_g","touch_b","touch_count","touch_spread","touch_mark","touch_width","touch_spikes","touch_inner","touch_gap","touch_missing","touch_settle","touch_move","touch_resize","touch_spin","touch_reshape","touch_pop","touch_stagger","star_size","star_spikes","star_r","star_g","star_b"];
 /** The comic hit effects' numbers (`numbers`), which the core uses. */
 export const COMIC = {
   "numbers": {
     "hold": 1,
     "touch_drawings": 4,
     "star_drawings": 3,
+    "star_hold": 1,
     "light_stop": 4,
     "heavy_stop": 4,
     "star_stop": 8,
@@ -99,14 +100,14 @@ export const COMIC = {
     "touch_r": 0.17,
     "touch_g": 0.15,
     "touch_b": 0.13,
-    "touch_count": 2,
-    "touch_spread": 0.6,
+    "touch_count": 1,
+    "touch_spread": 0.36,
     "touch_mark": 0.4,
     "touch_width": 1.1,
     "touch_spikes": 7,
     "touch_inner": 0.45,
     "touch_gap": 0.15,
-    "touch_missing": 0.15,
+    "touch_missing": 0.27,
     "touch_settle": 2,
     "touch_move": 0.1,
     "touch_resize": 0.1,

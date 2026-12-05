@@ -352,6 +352,7 @@ export const COMIC_KEYS = [
 	"hold",
 	"touch_drawings",
 	"star_drawings",
+	"star_hold",
 	"light_stop",
 	"heavy_stop",
 	"star_stop",

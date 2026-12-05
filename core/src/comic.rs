@@ -8,6 +8,8 @@
 //!   flat ink, or with `touch_paper` as strokes cut from paper with a white margin.
 //! - From `star_damage`: a small star cut from plain paper, instead of the marks.
 //!
+//! The paper star's drawings are held `star_hold` frames each, so it can stay longer than the marks.
+//!
 //! The hit-stop is longer for harder hits: `light_stop` under `heavy_damage`, `heavy_stop` from it, `star_stop` for
 //! the paper star.
 //!
@@ -86,14 +88,25 @@ impl ComicTune {
     }
 }
 
+impl ComicTune {
+    /// Frames each drawing of an effect of this kind is held: the paper star has its own, `star_hold`.
+    pub fn hold_of(&self, kind: ComicKind) -> u32 {
+        match kind {
+            ComicKind::Touch => frames(self.hold),
+            ComicKind::Star => frames(self.star_hold),
+        }
+    }
+}
+
 impl Game {
     /// Age every comic effect by one step. Runs through hit-stop too.
     pub(crate) fn tick_comics(&mut self) {
-        let hold = frames(self.comic_tune.hold);
+        let t = self.comic_tune;
         for c in self.comics.iter_mut() {
             c.age += 1;
         }
-        self.comics.retain(|c| c.age < hold * c.drawings);
+        self.comics
+            .retain(|c| c.age < t.hold_of(c.kind) * c.drawings);
     }
 
     /// The comic side of an enemy taking a hit: picks the tier by damage, throws its effect and returns its
@@ -203,7 +216,6 @@ impl Game {
     /// Draw every comic effect, above everything else.
     pub(crate) fn draw_comics(&mut self) {
         let t = self.comic_tune;
-        let hold = frames(t.hold);
         let ink = [t.touch_r, t.touch_g, t.touch_b, t.ink.clamp(0.0, 1.0)];
         let touch = if t.touch_paper > 0.0 {
             P_TOUCH_CUT
@@ -215,7 +227,7 @@ impl Game {
         let spikes = t.star_spikes.round().clamp(5.0, 24.0);
         for i in 0..self.comics.len() {
             let c = self.comics[i];
-            let k = c.age / hold;
+            let k = c.age / t.hold_of(c.kind);
             // Each drawing: its own variant, turn and size.
             let turn = t.jitter * (vary(c.seed, k, 1.0) - 0.5);
             let r = c.size * (1.0 - t.shrink * k as f32).max(0.3);
@@ -338,7 +350,8 @@ mod tests {
         let mut g = game();
         let star = g.comic_tune.star_damage;
         g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), star, false);
-        let hold = g.comic_tune.hold as u32;
+        g.comic_tune.star_hold = 2.0;
+        let hold = g.comic_tune.star_hold as u32;
         let drawings = g.comic_tune.star_drawings as u32;
         // update(0) draws without stepping.
         let drawn = |g: &mut Game| {

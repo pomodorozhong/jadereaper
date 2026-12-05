@@ -48,12 +48,12 @@
 
   "comic": {
     "numbers": {
-      "hold": 1, "touch_drawings": 4, "star_drawings": 3,
+      "hold": 1, "touch_drawings": 4, "star_drawings": 3, "star_hold": 1,
       "light_stop": 4, "heavy_stop": 4, "star_stop": 8, "kill_stop": 0,
       "heavy_damage": 16, "star_damage": 30, "kill_size": 1,
       "jitter": 0, "shrink": 0, "lift": 0.35,
       "touch_size": 36, "ink": 1, "touch_paper": 1, "touch_r": 0.17, "touch_g": 0.15, "touch_b": 0.13,
-      "touch_count": 2, "touch_spread": 0.6, "touch_mark": 0.4, "touch_width": 1.1, "touch_spikes": 7, "touch_inner": 0.45, "touch_gap": 0.15, "touch_missing": 0.15,
+      "touch_count": 1, "touch_spread": 0.36, "touch_mark": 0.4, "touch_width": 1.1, "touch_spikes": 7, "touch_inner": 0.45, "touch_gap": 0.15, "touch_missing": 0.27,
       "touch_settle": 2, "touch_move": 0.1, "touch_resize": 0.1, "touch_spin": 0.15, "touch_reshape": 1, "touch_pop": 1, "touch_stagger": 0,
       "star_size": 18, "star_spikes": 5, "star_r": 0.97, "star_g": 0.94, "star_b": 0.86
     }
