@@ -1,6 +1,6 @@
 // The comic effects gallery (?fx, #69): a moment of the game replayed on a loop (src/stage.js) with sliders for the
 // comic hit effects and the hit-stop (comic.numbers in content/game.json, sent with jr_set_comic). Every hit gets
-// one effect, by its damage: a ring of ink rays, or a small paper star (core/src/comic.rs). Run the scene
+// one effect, by its damage: touch marks, or a small paper star (core/src/comic.rs). Run the scene
 // at ½× or ¼×, or pause it and step a frame at a time, to see each drawing. Tuned values are kept in this browser
 // with the ?debug values (key "comic"), so ?debug plays with them; "Copy values" gives the "comic" block for
 // content/game.json.
@@ -11,14 +11,17 @@ import { createStage, SCENES } from "./stage.js";
 const GROUPS = [
 	[
 		"Which hit gets what",
-		"Every hit gets one effect, by damage only, whether or not it kills: ink rays, or from the star damage the paper star instead.",
+		"Every hit gets one effect, by damage only, whether or not it kills: touch marks, or from the star damage the paper star instead.",
 	],
-	["Ink rays", "A ring of thin ink rays round the point of contact."],
 	[
-		"Ray shape",
-		"Lengths and widths are shares of the ring's radius. Start from a shape, then fine-tune.",
+		"Touch marks",
+		"A few small hand-drawn strokes round the point of contact: little open bursts, short arcs and spark flicks.",
 	],
-	["Paper star", "A small star cut from plain paper, instead of the rays."],
+	[
+		"Mark shape",
+		"Sizes and widths are shares of the cluster's radius. Start from a shape, then fine-tune.",
+	],
+	["Paper star", "A small star cut from plain paper, instead of the marks."],
 	[
 		"Hit stop",
 		"The freeze on contact, in 60 Hz frames. It changes the run, unlike the drawings.",
@@ -33,43 +36,38 @@ const RANGES = {
 		999,
 		1,
 		0,
-		"From this damage, a hit gets the paper star instead of rays (999: never)",
+		"From this damage, a hit gets the paper star instead of touch marks (999: never)",
 	],
-	rays_size: [6, 120, 1, 1, "Radius of the ring of rays"],
-	ink: [0, 1, 0.05, 1, "How strong the rays' ink is"],
-	rays_drawings: [1, 8, 1, 1, "Drawings the rays show"],
-	rays_count: [3, 48, 1, 2, "How many rays round the ring"],
-	rays_inner: [0, 0.95, 0.01, 2, "Where the rays start, out from the middle"],
-	rays_uneven: [
+	touch_size: [6, 120, 1, 1, "Radius of the cluster of marks"],
+	ink: [0, 1, 0.05, 1, "How strong the marks are"],
+	touch_paper: [
 		0,
-		0.9,
+		1,
+		1,
+		1,
+		"1: the strokes are cut from paper, with a white margin that reads on dark enemies; 0: flat ink",
+	],
+	touch_drawings: [1, 8, 1, 1, "Drawings the marks show"],
+	touch_count: [1, 8, 1, 2, "How many marks in the cluster"],
+	touch_spread: [
+		0,
+		1,
 		0.01,
 		2,
-		"How much shorter a ray can be at random (0: all reach the ring)",
+		"How far the marks sit from the point of contact",
 	],
-	rays_width: [0.005, 0.25, 0.005, 2, "How wide a ray is at its root"],
-	rays_taper: [
+	touch_mark: [0.1, 1, 0.01, 2, "How big each mark is"],
+	touch_width: [0.005, 0.15, 0.005, 2, "Stroke width"],
+	touch_bursts: [0, 1, 0.05, 2, "Share of marks that are little open bursts"],
+	touch_arcs: [
 		0,
 		1,
 		0.05,
 		2,
-		"1: each ray narrows to a point; 0: the same width all along",
+		"Share of marks that are pairs of short arcs; the rest are sparks of three flicks",
 	],
-	rays_gaps: [0, 0.9, 0.01, 2, "Share of rays left out at random"],
-	rays_jitter: [
-		0,
-		1,
-		0.05,
-		2,
-		"How far each ray's angle strays, as a share of the spacing",
-	],
-	rays_curve: [
-		-3,
-		3,
-		0.05,
-		2,
-		"Bends the rays round as they go out, in radians (0: straight)",
-	],
+	touch_spikes: [3, 12, 1, 2, "Spikes on a burst"],
+	touch_wobble: [0, 0.6, 0.01, 2, "How hand-drawn the strokes wobble"],
 	star_size: [6, 120, 1, 3, "Radius of the star"],
 	star_spikes: [5, 24, 1, 3, "Spikes on the star"],
 	star_drawings: [1, 8, 1, 3, "Drawings the star shows"],
@@ -103,57 +101,32 @@ const RANGES = {
 	],
 };
 const SPEEDS = [1, 0.5, 0.25];
-/** Ray shapes to start from: each sets only the rays_* shape numbers. */
-const RAY_SHAPES = {
-	Spiky: {},
-	Needles: {
-		rays_count: 28,
-		rays_inner: 0.55,
-		rays_uneven: 0.15,
-		rays_width: 0.025,
-		rays_gaps: 0.1,
-	},
-	Blades: {
-		rays_count: 8,
-		rays_inner: 0.45,
-		rays_uneven: 0.2,
-		rays_width: 0.1,
-		rays_gaps: 0,
-		rays_jitter: 0.3,
-	},
-	Lines: {
-		rays_count: 16,
-		rays_inner: 0.6,
-		rays_uneven: 0,
-		rays_width: 0.02,
-		rays_taper: 0,
-		rays_gaps: 0,
-		rays_jitter: 0,
-	},
-	Swirl: { rays_count: 14, rays_curve: 0.8, rays_width: 0.05 },
-	Broken: { rays_gaps: 0.45, rays_uneven: 0.5, rays_jitter: 1 },
+/** Mark shapes to start from: each sets only the touch_* shape numbers. */
+const TOUCH_SHAPES = {
+	Peni: {},
+	Bursts: { touch_bursts: 1, touch_arcs: 0, touch_count: 3 },
+	Arcs: { touch_bursts: 0, touch_arcs: 1, touch_count: 2 },
+	Sparks: { touch_bursts: 0, touch_arcs: 0, touch_count: 3 },
+	Single: { touch_count: 1, touch_spread: 0, touch_mark: 0.75 },
+	Busy: { touch_count: 6, touch_spread: 0.7, touch_mark: 0.3 },
 };
-const RAY_KEYS = [
-	"rays_count",
-	"rays_inner",
-	"rays_uneven",
-	"rays_width",
-	"rays_taper",
-	"rays_gaps",
-	"rays_jitter",
-	"rays_curve",
+const TOUCH_KEYS = [
+	"touch_count",
+	"touch_spread",
+	"touch_mark",
+	"touch_width",
+	"touch_bursts",
+	"touch_arcs",
+	"touch_spikes",
+	"touch_wobble",
 ];
-/**
- * Whole looks to compare on the same hit, each a set of numbers over the defaults in content/game.json. Picking one
- * replaces every tuned number.
- */
 export const PRESETS = {
 	default: {
-		label: "Ink rays + paper star",
-		tip: "The defaults: ink rays on every hit, the paper star instead from 30 damage",
+		label: "Touch marks + paper star",
+		tip: "The defaults: touch marks on every hit, the paper star instead from 30 damage",
 	},
-	ink_rays: {
-		label: "Ink rays only",
+	touch_only: {
+		label: "Touch marks only",
 		tip: "Never the paper star",
 		numbers: { star_damage: 999 },
 	},
@@ -162,7 +135,7 @@ export const PRESETS = {
 		tip: "Fainter and smaller, held briefly",
 		numbers: {
 			ink: 0.45,
-			rays_size: 20,
+			touch_size: 18,
 			star_size: 13,
 			hold: 3,
 			star_drawings: 2,
@@ -192,13 +165,13 @@ const fromHex = (h) =>
 	[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const round = (v) => Math.round(v * 1000) / 1000;
 
-/** Apply tuned comic values (from this browser's ?debug store) to the core, and the rays' shape to the renderer. */
+/** Apply tuned comic values (from this browser's ?debug store) to the core, and the marks' shape to the renderer. */
 export function applyComic(core, renderer, tuned) {
 	const numbers = { ...COMIC.numbers, ...(tuned?.numbers ?? {}) };
 	COMIC_KEYS.forEach((k, i) => {
 		core.jr_set_comic(i, numbers[k]);
 	});
-	renderer?.setRays(numbers);
+	renderer?.setTouch(numbers);
 	return numbers;
 }
 
@@ -286,20 +259,21 @@ export function addFxGallery(store, game) {
 		<output>${round(value)}</output><button type="button" data-reset="${k}" title="Reset to ${dflt}">↺</button></div>`;
 	}
 
-	function colorRow() {
+	/** A colour picker for the `${key}_r`, `_g` and `_b` numbers. */
+	function colorRow(key, label, help) {
 		const n = tuned.numbers;
 		const d = COMIC.numbers;
-		const v = toHex(n.star_r, n.star_g, n.star_b);
-		const dv = toHex(d.star_r, d.star_g, d.star_b);
-		return `<div class="row ${v !== dv ? "tuned" : ""}" title="Paper colour of the star"><label for="fx_star_color">star paper</label>
-		<input id="fx_star_color" type="color" value="${v}"><output>${v}</output>
-		<button type="button" id="fx_star_color_reset" title="Reset to ${dv}">↺</button></div>`;
+		const v = toHex(n[`${key}_r`], n[`${key}_g`], n[`${key}_b`]);
+		const dv = toHex(d[`${key}_r`], d[`${key}_g`], d[`${key}_b`]);
+		return `<div class="row ${v !== dv ? "tuned" : ""}" title="${help}"><label for="fx_c_${key}">${label}</label>
+		<input id="fx_c_${key}" data-color="${key}" type="color" value="${v}"><output>${v}</output>
+		<button type="button" data-reset-color="${key}" title="Reset to ${dv}">↺</button></div>`;
 	}
 
 	/** Each skill's base damage and the effect it gets now, so the thresholds can be read against the game. */
 	function ladder() {
 		const n = tuned.numbers;
-		const effect = (d) => (d >= n.star_damage ? "paper star" : "ink rays");
+		const effect = (d) => (d >= n.star_damage ? "paper star" : "touch marks");
 		const stop = (d) =>
 			d >= n.star_damage
 				? n.star_stop
@@ -317,14 +291,14 @@ export function addFxGallery(store, game) {
 		<p class="about">Base damage; cards and elements add to it. A kill freezes at least the kill stop.</p>`;
 	}
 
-	/** Buttons that set the ray shape numbers to a starting shape. */
+	/** Buttons that set the mark shape numbers to a starting shape. */
 	function shapeButtons() {
 		return `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">${Object.keys(
-			RAY_SHAPES,
+			TOUCH_SHAPES,
 		)
 			.map(
 				(name) =>
-					`<button type="button" data-shape="${name}" title="Set the ray shape to ${name}">${name}</button>`,
+					`<button type="button" data-shape="${name}" title="Set the mark shape to ${name}">${name}</button>`,
 			)
 			.join("")}</div>`;
 	}
@@ -333,7 +307,8 @@ export function addFxGallery(store, game) {
 		const groups = GROUPS.map(() => []);
 		for (const k of COMIC_KEYS)
 			if (RANGES[k]) groups[RANGES[k][3]].push(row(k));
-		groups[3].push(colorRow());
+		groups[1].push(colorRow("touch", "mark colour", "Colour of the strokes"));
+		groups[3].push(colorRow("star", "star paper", "Paper colour of the star"));
 		side.innerHTML = `${GROUPS.map(
 			([g, about], i) =>
 				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${i === 2 ? shapeButtons() : ""}${groups[i].join("")}</section>`,
@@ -366,27 +341,32 @@ export function addFxGallery(store, game) {
 				buildSide();
 			};
 		}
-		const color = side.querySelector("#fx_star_color");
-		color.oninput = () => {
-			const [r, g, b] = fromHex(color.value);
-			Object.assign(tuned.numbers, {
-				star_r: round(r),
-				star_g: round(g),
-				star_b: round(b),
-			});
-			color.nextElementSibling.textContent = color.value;
-			changed();
-		};
-		side.querySelector("#fx_star_color_reset").onclick = () => {
-			for (const c of ["star_r", "star_g", "star_b"])
-				tuned.numbers[c] = COMIC.numbers[c];
-			changed();
-			buildSide();
-		};
+		for (const el of side.querySelectorAll("[data-color]")) {
+			const key = el.dataset.color;
+			el.oninput = () => {
+				const [r, g, b] = fromHex(el.value);
+				Object.assign(tuned.numbers, {
+					[`${key}_r`]: round(r),
+					[`${key}_g`]: round(g),
+					[`${key}_b`]: round(b),
+				});
+				el.nextElementSibling.textContent = el.value;
+				changed();
+			};
+		}
+		for (const el of side.querySelectorAll("[data-reset-color]")) {
+			const key = el.dataset.resetColor;
+			el.onclick = () => {
+				for (const c of ["r", "g", "b"])
+					tuned.numbers[`${key}_${c}`] = COMIC.numbers[`${key}_${c}`];
+				changed();
+				buildSide();
+			};
+		}
 		for (const b of side.querySelectorAll("[data-shape]"))
 			b.onclick = () => {
-				const shape = RAY_SHAPES[b.dataset.shape];
-				for (const k of RAY_KEYS)
+				const shape = TOUCH_SHAPES[b.dataset.shape];
+				for (const k of TOUCH_KEYS)
 					tuned.numbers[k] = shape[k] ?? COMIC.numbers[k];
 				changed();
 				buildSide();
@@ -495,7 +475,7 @@ export function addFxGallery(store, game) {
 		placeCanvas();
 		if (!view.paused) stage.step(dt * view.speed);
 		const s = stage.time.toFixed(2);
-		note.textContent = `${view.note || "Ink rays on every hit, the paper star instead from the star damage, never both; see the table on the left."} · scene ${s} s`;
+		note.textContent = `${view.note || "Touch marks on every hit, the paper star instead from the star damage, never both; see the table on the left."} · scene ${s} s`;
 		return true;
 	};
 }

@@ -42,17 +42,18 @@
     { "name": "tuft", "id": 39, "tinted": true },
     { "name": "shard", "id": 40 },
     { "name": "burst", "id": 41 },
-    { "name": "rays", "id": 42, "flat": true }
+    { "name": "touch", "id": 42, "flat": true },
+    { "name": "touch_cut", "id": 43 }
   ],
 
   "comic": {
     "numbers": {
-      "hold": 1, "rays_drawings": 4, "star_drawings": 3,
+      "hold": 1, "touch_drawings": 4, "star_drawings": 3,
       "light_stop": 4, "heavy_stop": 4, "star_stop": 8, "kill_stop": 0,
       "heavy_damage": 16, "star_damage": 30, "kill_size": 1,
       "jitter": 0, "shrink": 0, "lift": 0.35,
-      "rays_size": 25, "ink": 1,
-      "rays_count": 9, "rays_inner": 0.33, "rays_uneven": 0.33, "rays_width": 0.065, "rays_taper": 0.8, "rays_gaps": 0.29, "rays_jitter": 0.6, "rays_curve": 0,
+      "touch_size": 36, "ink": 1, "touch_paper": 0, "touch_r": 0.17, "touch_g": 0.15, "touch_b": 0.13,
+      "touch_count": 3, "touch_spread": 0.55, "touch_mark": 0.36, "touch_width": 0.028, "touch_bursts": 0.4, "touch_arcs": 0.35, "touch_spikes": 6, "touch_wobble": 0.06,
       "star_size": 18, "star_spikes": 5, "star_r": 0.97, "star_g": 0.94, "star_b": 0.86
     }
   },

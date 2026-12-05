@@ -2,9 +2,11 @@
 //! effects of comic books and the Spider-Verse films, restyled as paper and ink. Every hit gets exactly one, picked
 //! by its damage alone, whether or not it kills:
 //!
-//! - Under `star_damage`: a ring of thin ink rays round the point of contact, its shape set by the `rays_*`
-//!   numbers (drawn by the shader from its globals, see `src/renderer.js`).
-//! - From `star_damage`: a small star cut from plain paper, instead of the rays.
+//! - Under `star_damage`: touch marks, a few small hand-drawn strokes round the point of contact (little open bursts,
+//!   short paired arcs and spark flicks, like the marks where Peni touches Noir's arm in Into the Spider-Verse).
+//!   Their shape is set by the `touch_*` numbers, drawn by the shader from its globals (see `src/renderer.js`); as
+//!   flat ink, or with `touch_paper` as strokes cut from paper with a white margin.
+//! - From `star_damage`: a small star cut from plain paper, instead of the marks.
 //!
 //! The hit-stop is longer for harder hits: `light_stop` under `heavy_damage`, `heavy_stop` from it, `star_stop` for
 //! the paper star.
@@ -25,15 +27,13 @@ use core::f32::consts::TAU;
 
 /// Most comic effects alive at once; more are dropped.
 pub const MAX_COMICS: usize = 64;
-/// The ink of the rays; `ink` sets how strong.
-const INK: [f32; 4] = [0.17, 0.15, 0.13, 1.0];
 
 /// How hard a hit was, by its damage, which picks its effect and its hit-stop.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tier {
-    /// Ink rays and a short hit-stop.
+    /// Touch marks and a short hit-stop.
     Light,
-    /// Ink rays and a longer hit-stop.
+    /// Touch marks and a longer hit-stop.
     Heavy,
     /// A paper star.
     Star,
@@ -41,8 +41,8 @@ pub enum Tier {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ComicKind {
-    /// A ring of ink rays: `size` is its radius.
-    Rays,
+    /// A cluster of touch marks: `size` is its radius.
+    Touch,
     /// A paper star: `size` is its radius.
     Star,
 }
@@ -111,7 +111,7 @@ impl Game {
         let t = self.comic_tune;
         let tier = t.tier(dmg);
         let (kind, size, n) = match tier {
-            Tier::Light | Tier::Heavy => (ComicKind::Rays, t.rays_size, t.rays_drawings),
+            Tier::Light | Tier::Heavy => (ComicKind::Touch, t.touch_size, t.touch_drawings),
             Tier::Star => (ComicKind::Star, t.star_size, t.star_drawings),
         };
         // Bigger enemies get bigger effects, up to 1.6 times the size; a kill's is `kill_size` times bigger.
@@ -146,7 +146,12 @@ impl Game {
     pub(crate) fn draw_comics(&mut self) {
         let t = self.comic_tune;
         let hold = frames(t.hold);
-        let ink = [INK[0], INK[1], INK[2], t.ink.clamp(0.0, 1.0)];
+        let ink = [t.touch_r, t.touch_g, t.touch_b, t.ink.clamp(0.0, 1.0)];
+        let touch = if t.touch_paper > 0.0 {
+            P_TOUCH_CUT
+        } else {
+            P_TOUCH
+        };
         let paper = [t.star_r, t.star_g, t.star_b, 1.0];
         // Spike count and variant ride in the star's seed.
         let spikes = t.star_spikes.round().clamp(5.0, 24.0);
@@ -159,7 +164,7 @@ impl Game {
             let dseed = vary(c.seed, k, 2.0);
             let (x, y) = (c.x, c.y - c.z);
             match c.kind {
-                ComicKind::Rays => self.put(x, y, r, r, c.rot + turn, P_RAYS, 0.0, dseed, ink),
+                ComicKind::Touch => self.put(x, y, r, r, c.rot + turn, touch, 0.0, dseed, ink),
                 ComicKind::Star => self.put(
                     x,
                     y,
@@ -189,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn damage_alone_picks_rays_or_a_paper_star_and_a_kill_stops_longest() {
+    fn damage_alone_picks_touch_marks_or_a_paper_star_and_a_kill_stops_longest() {
         let mut g = game();
         // Its own freezes and kill size, so the steps can be told apart whatever the defaults are.
         let t = &mut g.comic_tune;
@@ -204,11 +209,11 @@ mod tests {
         let light_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, false);
         assert_eq!(
             g.comics.last().unwrap().kind,
-            ComicKind::Rays,
-            "even 1 damage gets rays"
+            ComicKind::Touch,
+            "even 1 damage gets touch marks"
         );
         let heavy_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), heavy, false);
-        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Rays);
+        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Touch);
         let star_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), star, false);
         assert_eq!(g.comics.last().unwrap().kind, ComicKind::Star);
         assert!(light_stop < heavy_stop && heavy_stop < star_stop);
@@ -219,7 +224,7 @@ mod tests {
         assert!(g.comics.last().unwrap().size > size);
         assert!(kill_stop >= star_stop);
         g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, true);
-        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Rays);
+        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Touch);
     }
 
     #[test]
@@ -229,19 +234,18 @@ mod tests {
             g.comics.clear();
             g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), dmg, false);
             g.update(0.0);
-            let rays = g
-                .inst
-                .iter()
-                .filter(|i| i.part % PART_SLOTS == P_RAYS)
-                .count();
-            let stars = g
-                .inst
-                .iter()
-                .filter(|i| i.part % PART_SLOTS == P_BURST)
-                .count();
-            assert!(
-                rays + stars <= 1,
-                "{dmg} damage drew {rays} rays and {stars} stars"
+            let count = |parts: &[f32]| {
+                g.inst
+                    .iter()
+                    .filter(|i| parts.contains(&(i.part % PART_SLOTS)))
+                    .count()
+            };
+            let marks = count(&[P_TOUCH, P_TOUCH_CUT]);
+            let stars = count(&[P_BURST]);
+            assert_eq!(
+                marks + stars,
+                1,
+                "{dmg} damage drew {marks} touch marks and {stars} stars"
             );
         }
     }
@@ -285,7 +289,7 @@ mod tests {
             g.running = true;
             g.enter_room(0);
             g.comic_tune.star_size = size;
-            g.comic_tune.rays_size = size;
+            g.comic_tune.touch_size = size;
             let mut bot = crate::bot::Bot::default();
             for _ in 0..(60 * 60) {
                 g.input = bot.input(&g);

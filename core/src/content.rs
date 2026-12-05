@@ -52,9 +52,10 @@ pub const P_PEBBLE: f32 = 38.0;
 pub const P_TUFT: f32 = 39.0;
 pub const P_SHARD: f32 = 40.0;
 pub const P_BURST: f32 = 41.0;
-pub const P_RAYS: f32 = 42.0;
+pub const P_TOUCH: f32 = 42.0;
+pub const P_TOUCH_CUT: f32 = 43.0;
 /// Every defined part id.
-pub const PARTS: [f32; 43] = [P_ELLIPSE, P_PLAYER_BODY, P_PLAYER_HEAD, P_SCYTHE, P_BLOT, P_WISP, P_BRUTE, P_GEM, P_SLASH, P_TALISMAN, P_BEAD, P_SPLAT, P_GRASS, P_STONE, P_HEART, P_RING, P_SCRAP, P_CHIP, P_GROUND_SHADOW, P_ELITE, P_WARN_CIRCLE, P_WARN_ARC, P_WARN_LINE, P_WARN_RING, P_GLUTTON_BODY, P_GLUTTON_HEAD, P_GLUTTON_TAIL, P_DRAGON_BODY, P_DRAGON_HEAD, P_DRAGON_WING, P_CUT, P_STRIP, P_SHRED, P_SLIP, P_BOLT, P_CRACK, P_SCORCH, P_FLAME, P_PEBBLE, P_TUFT, P_SHARD, P_BURST, P_RAYS];
+pub const PARTS: [f32; 44] = [P_ELLIPSE, P_PLAYER_BODY, P_PLAYER_HEAD, P_SCYTHE, P_BLOT, P_WISP, P_BRUTE, P_GEM, P_SLASH, P_TALISMAN, P_BEAD, P_SPLAT, P_GRASS, P_STONE, P_HEART, P_RING, P_SCRAP, P_CHIP, P_GROUND_SHADOW, P_ELITE, P_WARN_CIRCLE, P_WARN_ARC, P_WARN_LINE, P_WARN_RING, P_GLUTTON_BODY, P_GLUTTON_HEAD, P_GLUTTON_TAIL, P_DRAGON_BODY, P_DRAGON_HEAD, P_DRAGON_WING, P_CUT, P_STRIP, P_SHRED, P_SLIP, P_BOLT, P_CRACK, P_SCORCH, P_FLAME, P_PEBBLE, P_TUFT, P_SHARD, P_BURST, P_TOUCH, P_TOUCH_CUT];
 
 /// A rig's 3D pose numbers by name, in the order `jr_set_pose` numbers them.
 pub const SHEET_KEYS: [&str; 14] = ["aim", "charge", "tremble", "strike", "sag", "sag_bend", "pop", "grab", "shake", "roll", "bob", "sway", "flex", "walk_curl"];
@@ -63,7 +64,7 @@ pub const SHEET_KEYS: [&str; 14] = ["aim", "charge", "tremble", "strike", "sag",
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ComicTune {
     pub hold: f32,
-    pub rays_drawings: f32,
+    pub touch_drawings: f32,
     pub star_drawings: f32,
     pub light_stop: f32,
     pub heavy_stop: f32,
@@ -75,16 +76,20 @@ pub struct ComicTune {
     pub jitter: f32,
     pub shrink: f32,
     pub lift: f32,
-    pub rays_size: f32,
+    pub touch_size: f32,
     pub ink: f32,
-    pub rays_count: f32,
-    pub rays_inner: f32,
-    pub rays_uneven: f32,
-    pub rays_width: f32,
-    pub rays_taper: f32,
-    pub rays_gaps: f32,
-    pub rays_jitter: f32,
-    pub rays_curve: f32,
+    pub touch_paper: f32,
+    pub touch_r: f32,
+    pub touch_g: f32,
+    pub touch_b: f32,
+    pub touch_count: f32,
+    pub touch_spread: f32,
+    pub touch_mark: f32,
+    pub touch_width: f32,
+    pub touch_bursts: f32,
+    pub touch_arcs: f32,
+    pub touch_spikes: f32,
+    pub touch_wobble: f32,
     pub star_size: f32,
     pub star_spikes: f32,
     pub star_r: f32,
@@ -94,7 +99,7 @@ pub struct ComicTune {
 impl ComicTune {
     pub const DEFAULT: ComicTune = ComicTune {
         hold: 1.0,
-        rays_drawings: 4.0,
+        touch_drawings: 4.0,
         star_drawings: 3.0,
         light_stop: 4.0,
         heavy_stop: 4.0,
@@ -106,28 +111,32 @@ impl ComicTune {
         jitter: 0.0,
         shrink: 0.0,
         lift: 0.35,
-        rays_size: 25.0,
+        touch_size: 36.0,
         ink: 1.0,
-        rays_count: 9.0,
-        rays_inner: 0.33,
-        rays_uneven: 0.33,
-        rays_width: 0.065,
-        rays_taper: 0.8,
-        rays_gaps: 0.29,
-        rays_jitter: 0.6,
-        rays_curve: 0.0,
+        touch_paper: 0.0,
+        touch_r: 0.17,
+        touch_g: 0.15,
+        touch_b: 0.13,
+        touch_count: 3.0,
+        touch_spread: 0.55,
+        touch_mark: 0.36,
+        touch_width: 0.028,
+        touch_bursts: 0.4,
+        touch_arcs: 0.35,
+        touch_spikes: 6.0,
+        touch_wobble: 0.06,
         star_size: 18.0,
         star_spikes: 5.0,
         star_r: 0.97,
         star_g: 0.94,
         star_b: 0.86,
     };
-    pub const KEYS: [&'static str; 28] = ["hold", "rays_drawings", "star_drawings", "light_stop", "heavy_stop", "star_stop", "kill_stop", "heavy_damage", "star_damage", "kill_size", "jitter", "shrink", "lift", "rays_size", "ink", "rays_count", "rays_inner", "rays_uneven", "rays_width", "rays_taper", "rays_gaps", "rays_jitter", "rays_curve", "star_size", "star_spikes", "star_r", "star_g", "star_b"];
+    pub const KEYS: [&'static str; 32] = ["hold", "touch_drawings", "star_drawings", "light_stop", "heavy_stop", "star_stop", "kill_stop", "heavy_damage", "star_damage", "kill_size", "jitter", "shrink", "lift", "touch_size", "ink", "touch_paper", "touch_r", "touch_g", "touch_b", "touch_count", "touch_spread", "touch_mark", "touch_width", "touch_bursts", "touch_arcs", "touch_spikes", "touch_wobble", "star_size", "star_spikes", "star_r", "star_g", "star_b"];
     /// A number by its index in `KEYS`, for the ?fx setter.
     pub fn field_mut(&mut self, i: usize) -> Option<&mut f32> {
         Some(match i {
             0 => &mut self.hold,
-            1 => &mut self.rays_drawings,
+            1 => &mut self.touch_drawings,
             2 => &mut self.star_drawings,
             3 => &mut self.light_stop,
             4 => &mut self.heavy_stop,
@@ -139,21 +148,25 @@ impl ComicTune {
             10 => &mut self.jitter,
             11 => &mut self.shrink,
             12 => &mut self.lift,
-            13 => &mut self.rays_size,
+            13 => &mut self.touch_size,
             14 => &mut self.ink,
-            15 => &mut self.rays_count,
-            16 => &mut self.rays_inner,
-            17 => &mut self.rays_uneven,
-            18 => &mut self.rays_width,
-            19 => &mut self.rays_taper,
-            20 => &mut self.rays_gaps,
-            21 => &mut self.rays_jitter,
-            22 => &mut self.rays_curve,
-            23 => &mut self.star_size,
-            24 => &mut self.star_spikes,
-            25 => &mut self.star_r,
-            26 => &mut self.star_g,
-            27 => &mut self.star_b,
+            15 => &mut self.touch_paper,
+            16 => &mut self.touch_r,
+            17 => &mut self.touch_g,
+            18 => &mut self.touch_b,
+            19 => &mut self.touch_count,
+            20 => &mut self.touch_spread,
+            21 => &mut self.touch_mark,
+            22 => &mut self.touch_width,
+            23 => &mut self.touch_bursts,
+            24 => &mut self.touch_arcs,
+            25 => &mut self.touch_spikes,
+            26 => &mut self.touch_wobble,
+            27 => &mut self.star_size,
+            28 => &mut self.star_spikes,
+            29 => &mut self.star_r,
+            30 => &mut self.star_g,
+            31 => &mut self.star_b,
             _ => return None,
         })
     }

@@ -25,9 +25,9 @@ struct Globals {
   fade_dist: f32,  // puppet heights away from the camera, from its ground point, for the full shift
   fade_tone: f32,  // what far paper shifts towards: 0 the ground, 1 shade
   fade_curve: f32, // the ramp's shape: the shift grows as (distance / fade_dist) to this power
-  // The comic hit effect's ink rays (comic.numbers rays_* in content/game.json, tuned in ?fx):
-  rays_a: vec4f,   // count, inner radius, uneven length, width at the base (radii are shares of the ring's radius)
-  rays_b: vec4f,   // taper (1 pointed, 0 even), gaps (share missing), angle jitter (share of spacing), curve
+  // The comic hit effect's touch marks (comic.numbers touch_* in content/game.json, tuned in ?fx):
+  touch_a: vec4f,  // marks, spread, mark size, stroke width (shares of the cluster's radius)
+  touch_b: vec4f,  // share of bursts, share of arcs (the rest are sparks), burst spikes, wobble
 };
 
 // The instance's part is id + 64 * pose (core/src/defs.rs, PART_SLOTS), so traced parts show their own
@@ -117,6 +117,69 @@ fn sdHeart(p0: vec2f) -> f32 {
     return sqrt(dot2(p - vec2f(0.25, 0.75))) - 0.35355;
   }
   return sqrt(min(dot2(p - vec2f(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
+}
+
+// Touch marks (comic hit effects, core/src/comic.rs): a few small hand-drawn strokes round the point of contact, like
+// the marks where Peni touches Noir's arm in Into the Spider-Verse. Each mark is a little open burst, a pair of short
+// arcs or a spark of three flicks, at its own place, size and turn. q is in the cluster's unit space; returns the
+// distance to the nearest stroke's centre line in those units (the caller gives the stroke its width).
+fn touchMarks(q: vec2f, seed: f32) -> f32 {
+  let n = i32(clamp(G.touch_a.x, 1.0, 8.0));
+  let spread = G.touch_a.y;
+  let size = G.touch_a.z;
+  let bursts = G.touch_b.x;
+  let arcs = G.touch_b.y;
+  let spikes = clamp(round(G.touch_b.z), 3.0, 12.0);
+  let wobble = G.touch_b.w;
+  var d = 1e3;
+  for (var k = 0; k < n; k++) {
+    let fk = f32(k);
+    let h1 = hash21(vec2f(fk, seed * 37.0 + 1.0));
+    let h2 = hash21(vec2f(fk + 7.0, seed * 41.0));
+    let h3 = hash21(vec2f(fk + 13.0, seed * 43.0));
+    let h4 = hash21(vec2f(fk + 19.0, seed * 47.0));
+    let h5 = hash21(vec2f(fk + 23.0, seed * 53.0));
+    // Spread round the middle, each mark in its own slice of the circle.
+    let a = (fk + 0.25 + 0.5 * h1) / f32(n) * 6.2831853 + seed * 6.2831853;
+    let c = vec2f(cos(a), sin(a)) * spread * (0.35 + 0.65 * h2);
+    let sz = size * (0.7 + 0.6 * h3);
+    let rot = a + (h4 - 0.5) * 1.2;
+    let cs = cos(rot);
+    let sn = sin(rot);
+    var lp = q - c;
+    lp = vec2f(lp.x * cs + lp.y * sn, -lp.x * sn + lp.y * cs) / sz;
+    lp += (vec2f(vnoise(lp * 3.0 + seed * 11.0 + fk), vnoise(lp * 3.0 + seed * 17.0 + fk + 5.0)) - 0.5) * wobble;
+    var dk = 1e3;
+    if (h5 < bursts) {
+      // A little open burst: the outline of a jagged star, missing a bite on one side.
+      let th = atan2(lp.y, lp.x);
+      let f = (th / 6.2831853 + 0.5) * spikes;
+      let e = abs(fract(f) * 2.0 - 1.0);
+      let tip = 0.75 + 0.25 * hash21(vec2f(round(f) % spikes, seed * 59.0 + fk));
+      let r = mix(0.5, tip, pow(e, 1.6));
+      dk = abs(length(lp) - r) * 0.7;
+      if (abs(th - 3.14159265 * (h4 * 2.0 - 1.0)) < 0.35) { dk = 1e3; }
+    } else if (h5 < bursts + arcs) {
+      // Two short arcs side by side, bowing away from the contact.
+      for (var i = 0; i < 2; i++) {
+        let rr = 0.55 + 0.4 * f32(i);
+        let p0 = lp + vec2f(0.9, 0.0);
+        let aa = abs(atan2(p0.y, p0.x));
+        let span = 0.55 - 0.12 * f32(i);
+        dk = min(dk, max(abs(length(p0) - rr), (aa - span) * rr));
+      }
+    } else {
+      // A spark: three short flicks fanning out.
+      for (var i = -1; i <= 1; i++) {
+        let fa = f32(i) * 0.65;
+        let dir = vec2f(cos(fa), sin(fa));
+        let len = 0.75 + 0.25 * hash21(vec2f(fk + f32(i) * 3.0, seed * 61.0));
+        dk = min(dk, sdSeg(lp, dir * 0.2, dir * len));
+      }
+    }
+    d = min(d, dk * sz);
+  }
+  return d;
 }
 
 // d: signed distance in world units. ink: 0..1 drawn in ink. light: 0..1 drawn in paper white.
@@ -306,34 +369,9 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       let r = mix(0.46, tip, pow(edge, 1.6));
       s.d = (length(q) - r) * m * 0.75;
     }
-    case P_RAYS { // ink rays round an impact ("uni flash"); their shape is G.rays_a and G.rays_b
-      let n = i32(clamp(G.rays_a.x, 1.0, 64.0));
-      let inner = G.rays_a.y;
-      let uneven = G.rays_a.z;
-      let width = G.rays_a.w;
-      let taper = G.rays_b.x;
-      let gaps = G.rays_b.y;
-      let jitter = G.rays_b.z;
-      let curve = G.rays_b.w;
-      let r = length(q);
-      let th = atan2(q.y, q.x);
-      var d = 1e3;
-      for (var k = 0; k < n; k++) {
-        let hk = hash21(vec2f(f32(k), seed * 37.0 + 1.0));
-        if (hk < gaps) { continue; }
-        let r0 = inner + 0.12 * (1.0 - inner) * hash21(vec2f(f32(k) + 5.0, seed * 29.0));
-        let r1 = max(r0 + 0.05, 1.0 - uneven * hash21(vec2f(f32(k) + 3.0, seed * 51.0)));
-        // Along the ray 0 at its root to 1 at its tip; a curve bends it round as it goes out.
-        let t = clamp((r - r0) / (r1 - r0), 0.0, 1.0);
-        let a = (f32(k) + jitter * (hash21(vec2f(f32(k) + 9.0, seed * 37.0)) - 0.5)) * 6.2831853 / f32(n)
-          + curve * t;
-        var da = th - a;
-        da = da - 6.2831853 * round(da / 6.2831853);
-        let across = abs(da) * max(r, 1e-3);
-        let w = width * (1.0 - taper * t);
-        d = min(d, max(across - w, max(r0 - r, r - r1)));
-      }
-      s.d = d * m;
+    case P_TOUCH, P_TOUCH_CUT { // touch marks round a contact; their shape is G.touch_a and G.touch_b
+      // Strokes are never thinner than 1.5 pixels, so small marks still read.
+      s.d = touchMarks(q, seed) * m - max(G.touch_a.w * m, 1.5 * G.px);
     }
     case P_GROUND_SHADOW { // soft ground shadow
       s.d = (length(q) - 0.6) * m;

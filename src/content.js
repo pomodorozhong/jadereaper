@@ -44,7 +44,8 @@ export const PART_IDS = {
   "tuft": 39,
   "shard": 40,
   "burst": 41,
-  "rays": 42
+  "touch": 42,
+  "touch_cut": 43
 };
 
 export const EVENT = {
@@ -75,12 +76,12 @@ export const EVENT = {
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
 
 /** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
-export const COMIC_KEYS = ["hold","rays_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","rays_size","ink","rays_count","rays_inner","rays_uneven","rays_width","rays_taper","rays_gaps","rays_jitter","rays_curve","star_size","star_spikes","star_r","star_g","star_b"];
+export const COMIC_KEYS = ["hold","touch_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","touch_size","ink","touch_paper","touch_r","touch_g","touch_b","touch_count","touch_spread","touch_mark","touch_width","touch_bursts","touch_arcs","touch_spikes","touch_wobble","star_size","star_spikes","star_r","star_g","star_b"];
 /** The comic hit effects' numbers (`numbers`), which the core uses. */
 export const COMIC = {
   "numbers": {
     "hold": 1,
-    "rays_drawings": 4,
+    "touch_drawings": 4,
     "star_drawings": 3,
     "light_stop": 4,
     "heavy_stop": 4,
@@ -92,16 +93,20 @@ export const COMIC = {
     "jitter": 0,
     "shrink": 0,
     "lift": 0.35,
-    "rays_size": 25,
+    "touch_size": 36,
     "ink": 1,
-    "rays_count": 9,
-    "rays_inner": 0.33,
-    "rays_uneven": 0.33,
-    "rays_width": 0.065,
-    "rays_taper": 0.8,
-    "rays_gaps": 0.29,
-    "rays_jitter": 0.6,
-    "rays_curve": 0,
+    "touch_paper": 0,
+    "touch_r": 0.17,
+    "touch_g": 0.15,
+    "touch_b": 0.13,
+    "touch_count": 3,
+    "touch_spread": 0.55,
+    "touch_mark": 0.36,
+    "touch_width": 0.028,
+    "touch_bursts": 0.4,
+    "touch_arcs": 0.35,
+    "touch_spikes": 6,
+    "touch_wobble": 0.06,
     "star_size": 18,
     "star_spikes": 5,
     "star_r": 0.97,
