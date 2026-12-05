@@ -50,9 +50,12 @@ impl Game {
                 e.twist.spin(crate::twist::STUN_TURNS, sign, &tune);
             }
         }
-        let (x, y) = (e.x, e.y);
+        let (x, y, r, kill) = (e.x, e.y, k.r, e.hp <= 0.0);
         self.event(EV_HIT, x, y, dmg);
-        self.hit_stop((0.03 + dmg * 0.0015).min(0.09));
+        if dmg > 0.0 {
+            let stop = self.comic_hit(x, y, r, (hx, hy), dmg, kill);
+            self.hit_stop(stop);
+        }
     }
 
     /// Put an enemy at a spot. Returns its index, or None when there is no room.

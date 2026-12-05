@@ -40,8 +40,28 @@
     { "name": "flame", "id": 37 },
     { "name": "pebble", "id": 38, "tinted": true },
     { "name": "tuft", "id": 39, "tinted": true },
-    { "name": "shard", "id": 40 }
+    { "name": "shard", "id": 40 },
+    { "name": "burst", "id": 41 },
+    { "name": "rays", "id": 42, "flat": true },
+    { "name": "ticks", "id": 43, "flat": true },
+    { "name": "speed", "id": 44, "flat": true },
+    { "name": "smear", "id": 45, "flat": true },
+    { "name": "sfx", "id": 46 }
   ],
+
+  "comic": {
+    "numbers": {
+      "hold": 2, "light_drawings": 2, "heavy_drawings": 3, "kill_drawings": 3,
+      "light_stop": 2, "heavy_stop": 4, "kill_stop": 6, "heavy_damage": 16,
+      "jitter": 0.6, "shrink": 0.12, "lift": 0.55,
+      "burst_size": 46, "burst_spikes": 11, "rays_size": 1.75, "burst_r": 0.98, "burst_g": 0.86, "burst_b": 0.45,
+      "marks_size": 32, "marks_count": 3,
+      "speed_lines": 1, "speed_count": 7, "speed_len": 1, "smear": 1, "smear_drawings": 2,
+      "word_kill": 0.6, "word_heavy": 0.2, "word_gap": 0.4, "word_drawings": 9,
+      "word_w": 64, "word_h": 40, "word_lift": 46, "word_r": 0.86, "word_g": 0.33, "word_b": 0.24
+    },
+    "text": { "font": "Bakudai", "fill": "#fffdf6", "stroke": "#2b2622", "stroke_width": 5, "size": 0.62, "tilt": 0.22, "wobble": 0.18 }
+  },
 
   "events": ["hit", "kill", "pickup", "levelup", "hurt", "slash", "shoot", "pulse", "death", "heal", "elite", "strike", "clear", "win", "enrage", "boss_down", "grab", "stance", "finisher", "reaction", "poison"],
 

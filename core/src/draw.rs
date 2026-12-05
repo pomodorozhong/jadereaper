@@ -400,6 +400,7 @@ impl Game {
                 self.draw_fx(i);
             }
         }
+        self.draw_comics();
     }
 
     /// The player's own skill, read like an enemy warning but in the skill's colour: through the startup a wash

@@ -20,6 +20,8 @@ import { BAKE, SIZE, SIZE_ORDER } from "./characters.js";
 import { RIGS, SHEET_KEYS } from "./content.js";
 import { addGallery } from "./gallery.js";
 import { addSoundGallery } from "./sounds.js";
+import { createWords } from "./comic.js";
+import { addFxGallery, applyComic } from "./fxgallery.js";
 import { SCENE_ZOOM } from "./stage.js";
 
 /** Each monster's waddle: how far it tilts each way (degrees) and how often it changes pose (per second).
@@ -244,6 +246,7 @@ function addDebugPanel(renderer, core) {
     <label title="Spin every puppet in 3D: turn, lean, lift and bend, to check the paper sheets"><input type="checkbox" id="dbgSpin"> Spin puppets</label>
     <button type="button" id="dbgGallery" title="Open the pose gallery; tuned values carry over" style="${btn}">Gallery</button>
     <button type="button" id="dbgSounds" title="Open the sound gallery; tuned sounds play in ?debug" style="${btn}">Sounds</button>
+    <button type="button" id="dbgFx" title="Open the comic effects gallery; tuned effects play in ?debug" style="${btn}">Effects</button>
     <button type="button" id="dbgCopy" title="Copy the current values as JSON" style="${btn}">Copy values</button>
     <button type="button" id="dbgResetAll" title="Back to the defaults, and forget the values saved in this browser" style="${btn}">Reset all</button>
     <button type="button" id="dbgFold" style="${btn}">Hide</button></span></div>
@@ -324,6 +327,9 @@ function addDebugPanel(renderer, core) {
 	panel.querySelector("#dbgGallery").onclick = () => {
 		location.search = "?gallery";
 	};
+	panel.querySelector("#dbgFx").onclick = () => {
+		location.search = "?fx";
+	};
 	panel.querySelector("#dbgSounds").onclick = () => {
 		location.search = "?sounds";
 	};
@@ -392,6 +398,8 @@ async function boot() {
 	// ?gallery shows every rig in every pose instead of the game, with the ?debug panel to tune them.
 	const params = new URLSearchParams(location.search);
 	const gallery = params.has("gallery") ? addGallery(core, canvas) : null;
+	// SFX words lettered over the scene; the core draws their paper (src/comic.js).
+	const words = createWords();
 	if (params.has("debug") || gallery) {
 		addDebugPanel(renderer, core);
 		// Sounds tuned in ?sounds play in the game here; the plain game always uses content/game.json.
@@ -399,7 +407,16 @@ async function boot() {
 			audio.setSound(name, recipe);
 		for (const [name, voice] of Object.entries(loadDebugValues().voices ?? {}))
 			audio.setVoice(name, voice);
+		// Comic effects tuned in ?fx too.
+		applyComic(core, words, loadDebugValues().comic);
 	}
+	// ?fx replays a hit on a loop with sliders for every comic hit effect and the SFX words' lettering.
+	const fx = params.has("fx")
+		? addFxGallery(
+				{ load: loadDebugValues, save: saveDebugValues },
+				{ core, canvas, words },
+			)
+		: null;
 	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.
 	const sounds = params.has("sounds")
 		? addSoundGallery(
@@ -672,7 +689,9 @@ async function boot() {
 		last = now;
 
 		// The sound gallery's scene is a close-up of a few characters.
-		const view = renderer.resize(sounds ? SCENE_ZOOM : readState()[STATE.ZOOM]);
+		const view = renderer.resize(
+			sounds || fx ? SCENE_ZOOM : readState()[STATE.ZOOM],
+		);
 		lastView = view;
 		core.jr_set_view(view.w, view.h);
 
@@ -680,9 +699,9 @@ async function boot() {
 		ui.setDevice(pad.device);
 		// While the pose gallery shows, the pad drives it, not the hidden menus behind it. The sound gallery takes
 		// the keyboard only, so the pad does nothing there.
-		const inGallery = (gallery?.(dt, pad) ?? false) || !!sounds;
-		// The sound gallery's scene drives the core itself.
-		const staged = sounds?.(dt) ?? false;
+		const inGallery = (gallery?.(dt, pad) ?? false) || !!sounds || !!fx;
+		// The sound and effects galleries' scenes drive the core themselves.
+		const staged = (sounds?.(dt) ?? false) || (fx?.(dt) ?? false);
 		if (pad.pause && !inGallery) onKey({ pause: true });
 		if (pad.back && !inGallery) back();
 		if (ui.screen && !inGallery) {
@@ -774,6 +793,10 @@ async function boot() {
 			s[STATE.CAM_X],
 			s[STATE.CAM_Y],
 		);
+		words.draw(core, canvas.getBoundingClientRect(), view, [
+			s[STATE.CAM_X],
+			s[STATE.CAM_Y],
+		]);
 		requestAnimationFrame(frame);
 	}
 	requestAnimationFrame(frame);

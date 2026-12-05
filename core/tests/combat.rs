@@ -183,7 +183,9 @@ fn a_kill_leaves_the_fight_at_once_and_spins_for_a_second() {
     assert!(c.spin.speed(0.0).abs() > 2.0 * tau, "{:?}", c.spin);
     let end = c.spin.from + c.spin.turn;
     assert!(((end / tau).round() * tau - end).abs() < 1e-3);
-    run(&mut g, 60, Input::default());
+    // A second, plus the kill's hit-stop, which freezes the corpse too.
+    let stop = g.comic_tune.kill_stop as u32;
+    run(&mut g, 60 + stop, Input::default());
     assert!(g.corpses.is_empty(), "gone after a second");
 }
 

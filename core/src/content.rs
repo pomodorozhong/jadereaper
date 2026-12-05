@@ -51,11 +51,135 @@ pub const P_FLAME: f32 = 37.0;
 pub const P_PEBBLE: f32 = 38.0;
 pub const P_TUFT: f32 = 39.0;
 pub const P_SHARD: f32 = 40.0;
+pub const P_BURST: f32 = 41.0;
+pub const P_RAYS: f32 = 42.0;
+pub const P_TICKS: f32 = 43.0;
+pub const P_SPEED: f32 = 44.0;
+pub const P_SMEAR: f32 = 45.0;
+pub const P_SFX: f32 = 46.0;
 /// Every defined part id.
-pub const PARTS: [f32; 41] = [P_ELLIPSE, P_PLAYER_BODY, P_PLAYER_HEAD, P_SCYTHE, P_BLOT, P_WISP, P_BRUTE, P_GEM, P_SLASH, P_TALISMAN, P_BEAD, P_SPLAT, P_GRASS, P_STONE, P_HEART, P_RING, P_SCRAP, P_CHIP, P_GROUND_SHADOW, P_ELITE, P_WARN_CIRCLE, P_WARN_ARC, P_WARN_LINE, P_WARN_RING, P_GLUTTON_BODY, P_GLUTTON_HEAD, P_GLUTTON_TAIL, P_DRAGON_BODY, P_DRAGON_HEAD, P_DRAGON_WING, P_CUT, P_STRIP, P_SHRED, P_SLIP, P_BOLT, P_CRACK, P_SCORCH, P_FLAME, P_PEBBLE, P_TUFT, P_SHARD];
+pub const PARTS: [f32; 47] = [P_ELLIPSE, P_PLAYER_BODY, P_PLAYER_HEAD, P_SCYTHE, P_BLOT, P_WISP, P_BRUTE, P_GEM, P_SLASH, P_TALISMAN, P_BEAD, P_SPLAT, P_GRASS, P_STONE, P_HEART, P_RING, P_SCRAP, P_CHIP, P_GROUND_SHADOW, P_ELITE, P_WARN_CIRCLE, P_WARN_ARC, P_WARN_LINE, P_WARN_RING, P_GLUTTON_BODY, P_GLUTTON_HEAD, P_GLUTTON_TAIL, P_DRAGON_BODY, P_DRAGON_HEAD, P_DRAGON_WING, P_CUT, P_STRIP, P_SHRED, P_SLIP, P_BOLT, P_CRACK, P_SCORCH, P_FLAME, P_PEBBLE, P_TUFT, P_SHARD, P_BURST, P_RAYS, P_TICKS, P_SPEED, P_SMEAR, P_SFX];
 
 /// A rig's 3D pose numbers by name, in the order `jr_set_pose` numbers them.
 pub const SHEET_KEYS: [&str; 14] = ["aim", "charge", "tremble", "strike", "sag", "sag_bend", "pop", "grab", "shake", "roll", "bob", "sway", "flex", "walk_curl"];
+
+/// The comic hit effects' numbers (`comic.numbers`), in the order `jr_set_comic` numbers them: see `crate::comic`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ComicTune {
+    pub hold: f32,
+    pub light_drawings: f32,
+    pub heavy_drawings: f32,
+    pub kill_drawings: f32,
+    pub light_stop: f32,
+    pub heavy_stop: f32,
+    pub kill_stop: f32,
+    pub heavy_damage: f32,
+    pub jitter: f32,
+    pub shrink: f32,
+    pub lift: f32,
+    pub burst_size: f32,
+    pub burst_spikes: f32,
+    pub rays_size: f32,
+    pub burst_r: f32,
+    pub burst_g: f32,
+    pub burst_b: f32,
+    pub marks_size: f32,
+    pub marks_count: f32,
+    pub speed_lines: f32,
+    pub speed_count: f32,
+    pub speed_len: f32,
+    pub smear: f32,
+    pub smear_drawings: f32,
+    pub word_kill: f32,
+    pub word_heavy: f32,
+    pub word_gap: f32,
+    pub word_drawings: f32,
+    pub word_w: f32,
+    pub word_h: f32,
+    pub word_lift: f32,
+    pub word_r: f32,
+    pub word_g: f32,
+    pub word_b: f32,
+}
+impl ComicTune {
+    pub const DEFAULT: ComicTune = ComicTune {
+        hold: 2.0,
+        light_drawings: 2.0,
+        heavy_drawings: 3.0,
+        kill_drawings: 3.0,
+        light_stop: 2.0,
+        heavy_stop: 4.0,
+        kill_stop: 6.0,
+        heavy_damage: 16.0,
+        jitter: 0.6,
+        shrink: 0.12,
+        lift: 0.55,
+        burst_size: 46.0,
+        burst_spikes: 11.0,
+        rays_size: 1.75,
+        burst_r: 0.98,
+        burst_g: 0.86,
+        burst_b: 0.45,
+        marks_size: 32.0,
+        marks_count: 3.0,
+        speed_lines: 1.0,
+        speed_count: 7.0,
+        speed_len: 1.0,
+        smear: 1.0,
+        smear_drawings: 2.0,
+        word_kill: 0.6,
+        word_heavy: 0.2,
+        word_gap: 0.4,
+        word_drawings: 9.0,
+        word_w: 64.0,
+        word_h: 40.0,
+        word_lift: 46.0,
+        word_r: 0.86,
+        word_g: 0.33,
+        word_b: 0.24,
+    };
+    pub const KEYS: [&'static str; 34] = ["hold", "light_drawings", "heavy_drawings", "kill_drawings", "light_stop", "heavy_stop", "kill_stop", "heavy_damage", "jitter", "shrink", "lift", "burst_size", "burst_spikes", "rays_size", "burst_r", "burst_g", "burst_b", "marks_size", "marks_count", "speed_lines", "speed_count", "speed_len", "smear", "smear_drawings", "word_kill", "word_heavy", "word_gap", "word_drawings", "word_w", "word_h", "word_lift", "word_r", "word_g", "word_b"];
+    /// A number by its index in `KEYS`, for the ?fx setter.
+    pub fn field_mut(&mut self, i: usize) -> Option<&mut f32> {
+        Some(match i {
+            0 => &mut self.hold,
+            1 => &mut self.light_drawings,
+            2 => &mut self.heavy_drawings,
+            3 => &mut self.kill_drawings,
+            4 => &mut self.light_stop,
+            5 => &mut self.heavy_stop,
+            6 => &mut self.kill_stop,
+            7 => &mut self.heavy_damage,
+            8 => &mut self.jitter,
+            9 => &mut self.shrink,
+            10 => &mut self.lift,
+            11 => &mut self.burst_size,
+            12 => &mut self.burst_spikes,
+            13 => &mut self.rays_size,
+            14 => &mut self.burst_r,
+            15 => &mut self.burst_g,
+            16 => &mut self.burst_b,
+            17 => &mut self.marks_size,
+            18 => &mut self.marks_count,
+            19 => &mut self.speed_lines,
+            20 => &mut self.speed_count,
+            21 => &mut self.speed_len,
+            22 => &mut self.smear,
+            23 => &mut self.smear_drawings,
+            24 => &mut self.word_kill,
+            25 => &mut self.word_heavy,
+            26 => &mut self.word_gap,
+            27 => &mut self.word_drawings,
+            28 => &mut self.word_w,
+            29 => &mut self.word_h,
+            30 => &mut self.word_lift,
+            31 => &mut self.word_r,
+            32 => &mut self.word_g,
+            33 => &mut self.word_b,
+            _ => return None,
+        })
+    }
+}
 
 // Event types, read by the host for sound and damage numbers.
 pub const EV_HIT: f32 = 1.0;

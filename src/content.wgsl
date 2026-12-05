@@ -42,10 +42,16 @@ const P_FLAME: i32 = 37;
 const P_PEBBLE: i32 = 38;
 const P_TUFT: i32 = 39;
 const P_SHARD: i32 = 40;
+const P_BURST: i32 = 41;
+const P_RAYS: i32 = 42;
+const P_TICKS: i32 = 43;
+const P_SPEED: i32 = 44;
+const P_SMEAR: i32 = 45;
+const P_SFX: i32 = 46;
 
 // Parts drawn as flat ink or wash: no outline, margin or shadow.
 fn isFlat(part: i32) -> bool {
-  return part == P_SLASH || part == P_SPLAT || part == P_GRASS || part == P_STONE || part == P_RING || part == P_SCRAP || part == P_GROUND_SHADOW || part == P_WARN_CIRCLE || part == P_WARN_ARC || part == P_WARN_LINE || part == P_WARN_RING || part == P_CRACK || part == P_SCORCH;
+  return part == P_SLASH || part == P_SPLAT || part == P_GRASS || part == P_STONE || part == P_RING || part == P_SCRAP || part == P_GROUND_SHADOW || part == P_WARN_CIRCLE || part == P_WARN_ARC || part == P_WARN_LINE || part == P_WARN_RING || part == P_CRACK || part == P_SCORCH || part == P_RAYS || part == P_TICKS || part == P_SPEED || part == P_SMEAR;
 }
 
 // Parts cut from coloured paper: the margin and back are the part's own colour, not white, and the outline is faint.

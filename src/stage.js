@@ -66,6 +66,38 @@ export const SCENES = {
 		},
 		input: [press(0.35, BUTTON.SKILL3, 1, 0)],
 	},
+	// Scenes for the comic hit effects in ?fx (#69); they show no sound of their own.
+	cleave: {
+		label: "Cleave hits a brute (heavy hit: impact burst)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("cleave"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("brute"), 80, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
+	},
+	cleave_kill: {
+		label: "Cleave kills a blot (kill: big burst and a word)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("cleave"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 80, 0, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
+	},
+	lunge_through: {
+		label: "Lunge through two blots (speed lines)",
+		sounds: [],
+		length: 1.6,
+		setup(core) {
+			core.jr_set_loadout(skill("scythe"), skill("lunge"), skill("pulse"));
+			core.jr_stage_enemy(kind("blot"), 70, -6, 0, 1);
+			core.jr_stage_enemy(kind("blot"), 130, 8, 0, 1);
+		},
+		input: [press(0.35, BUTTON.SKILL2, 100, 0)],
+	},
 	lunge: {
 		label: "A blot lunges at the player",
 		sounds: ["strike", "hurt"],

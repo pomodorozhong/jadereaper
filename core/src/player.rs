@@ -535,6 +535,7 @@ impl Game {
                         [c[0], c[1], c[2], 0.9],
                     )
                 });
+                self.comic_speed(px, py, len, rot);
                 self.event(EV_SLASH, px, py, f32::from(d.weight));
             }
             SkillKind::Melee => {
@@ -560,6 +561,15 @@ impl Game {
                         [c[0], c[1], c[2], 1.0],
                     )
                 });
+                let sweep = self.player.face;
+                self.comic_smear(
+                    px,
+                    py,
+                    area.reach(),
+                    dir.1.atan2(dir.0),
+                    sweep,
+                    [c[0], c[1], c[2]],
+                );
                 self.event(EV_SLASH, px, py, f32::from(d.weight));
             }
             SkillKind::Leap => {

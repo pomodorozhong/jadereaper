@@ -42,7 +42,13 @@ export const PART_IDS = {
   "flame": 37,
   "pebble": 38,
   "tuft": 39,
-  "shard": 40
+  "shard": 40,
+  "burst": 41,
+  "rays": 42,
+  "ticks": 43,
+  "speed": 44,
+  "smear": 45,
+  "sfx": 46
 };
 
 export const EVENT = {
@@ -71,6 +77,57 @@ export const EVENT = {
 
 /** A rig's 3D pose numbers by name, in the order jr_set_pose numbers them. */
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
+
+/** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
+export const COMIC_KEYS = ["hold","light_drawings","heavy_drawings","kill_drawings","light_stop","heavy_stop","kill_stop","heavy_damage","jitter","shrink","lift","burst_size","burst_spikes","rays_size","burst_r","burst_g","burst_b","marks_size","marks_count","speed_lines","speed_count","speed_len","smear","smear_drawings","word_kill","word_heavy","word_gap","word_drawings","word_w","word_h","word_lift","word_r","word_g","word_b"];
+/** The comic hit effects: `numbers` the core uses, `text` how the SFX words are drawn (src/comic.js). */
+export const COMIC = {
+  "numbers": {
+    "hold": 2,
+    "light_drawings": 2,
+    "heavy_drawings": 3,
+    "kill_drawings": 3,
+    "light_stop": 2,
+    "heavy_stop": 4,
+    "kill_stop": 6,
+    "heavy_damage": 16,
+    "jitter": 0.6,
+    "shrink": 0.12,
+    "lift": 0.55,
+    "burst_size": 46,
+    "burst_spikes": 11,
+    "rays_size": 1.75,
+    "burst_r": 0.98,
+    "burst_g": 0.86,
+    "burst_b": 0.45,
+    "marks_size": 32,
+    "marks_count": 3,
+    "speed_lines": 1,
+    "speed_count": 7,
+    "speed_len": 1,
+    "smear": 1,
+    "smear_drawings": 2,
+    "word_kill": 0.6,
+    "word_heavy": 0.2,
+    "word_gap": 0.4,
+    "word_drawings": 9,
+    "word_w": 64,
+    "word_h": 40,
+    "word_lift": 46,
+    "word_r": 0.86,
+    "word_g": 0.33,
+    "word_b": 0.24
+  },
+  "text": {
+    "font": "Bakudai",
+    "fill": "#fffdf6",
+    "stroke": "#2b2622",
+    "stroke_width": 5,
+    "size": 0.62,
+    "tilt": 0.22,
+    "wobble": 0.18
+  }
+};
 
 /** rigs, indexed by id. */
 export const RIGS = [

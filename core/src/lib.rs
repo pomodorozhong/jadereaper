@@ -8,11 +8,13 @@
 //! - state: `STATE_FLOATS` floats for the HUD (layout in `Game::write_state`)
 //! - anims: `jr_anim_count()` x `anim::ANIM_FLOATS` floats, each character's animation state (layout in `anim.rs`)
 //! - events: `jr_event_count()` x 4 floats `[type, x, y, value]` for sound
+//! - words: `jr_word_count()` x `comic::WORD_FLOATS` floats, the SFX words to letter over the scene
 
 pub mod anim;
 pub mod boss;
 pub mod bot;
 pub mod cards;
+pub mod comic;
 #[rustfmt::skip] // written by tools/content.mjs, which owns its layout
 pub mod content;
 pub mod defs;
@@ -57,6 +59,7 @@ pub extern "C" fn jr_reset(seed: u32) {
         g().sheet_pose,
         g().spin_tune,
     );
+    let comic = g().comic_tune;
     *g() = Game::new(seed);
     g().set_view(w, h);
     g().set_boil(fps, poses);
@@ -66,6 +69,7 @@ pub extern "C" fn jr_reset(seed: u32) {
     g().debug_spin = spin;
     g().sheet_pose = sheet;
     g().spin_tune = tune;
+    g().comic_tune = comic;
 }
 
 /// Start a new run.
@@ -144,6 +148,17 @@ pub extern "C" fn jr_set_pose(rig: u32, field: u32, value: f32) {
 #[no_mangle]
 pub extern "C" fn jr_set_spin(field: u32, value: f32) {
     if let Some(v) = g().spin_tune.field_mut(field as usize) {
+        if value.is_finite() {
+            *v = value;
+        }
+    }
+}
+
+/// Tune the comic hit effects from ?fx: set the `field`th number of `ComicTune` (in `ComicTune::KEYS` order).
+/// Only the hit-stop numbers change the run.
+#[no_mangle]
+pub extern "C" fn jr_set_comic(field: u32, value: f32) {
+    if let Some(v) = g().comic_tune.field_mut(field as usize) {
         if value.is_finite() {
             *v = value;
         }
@@ -248,6 +263,17 @@ pub extern "C" fn jr_anims_ptr() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn jr_anim_count() -> u32 {
     g().anims.len() as u32
+}
+
+/// The SFX words drawn this frame, `comic::WORD_FLOATS` floats each (layout in `comic.rs`), for the host to letter.
+#[no_mangle]
+pub extern "C" fn jr_words_ptr() -> *const f32 {
+    g().words.as_ptr() as *const f32
+}
+
+#[no_mangle]
+pub extern "C" fn jr_word_count() -> u32 {
+    g().words.len() as u32
 }
 
 #[no_mangle]

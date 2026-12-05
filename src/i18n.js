@@ -19,6 +19,9 @@ const STRINGS = {
 		"reaction.shatter": "Shatter",
 		"reaction.stasis": "Stasis",
 		"reaction.starfall": "Starfall chain",
+		// SFX words on hits (src/comic.js): one is picked at random; "|" between words.
+		"fx.words.kill": "POP!!|SNAP!|RIP!!|SHRED!",
+		"fx.words.heavy": "WHAM!|THWACK!|KRAK!",
 		"hud.finisher":
 			"A finisher is coming. Hit it with its weakness to soften it!",
 		"boss.glutton": "The Glutton",
@@ -146,6 +149,8 @@ const STRINGS = {
 		"reaction.shatter": "碎冰",
 		"reaction.stasis": "凝滯",
 		"reaction.starfall": "星落連鎖",
+		"fx.words.kill": "嚓!!|撕!!|啪!!|破!",
+		"fx.words.heavy": "砰!|咚!|轟!",
 		"hud.finisher": "大招即將來臨，用弱點屬性攻擊以削弱它！",
 		"boss.glutton": "饕餮",
 		"boss.dragon": "燭龍",
