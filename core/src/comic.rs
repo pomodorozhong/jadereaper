@@ -13,9 +13,8 @@
 //!
 //! Each effect is a short run of drawings, each held for `hold` 60 Hz frames (1, the default, is a new drawing
 //! every frame; film on twos would be 5), not a smooth fade: each drawing is a new variant of its shape, and can
-//! also turn (`jitter`)
-//! and shrink (`shrink`). Effects age by simulation step, and keep aging through hit-stop, so the frozen frame still
-//! shows them. The hit-stop itself comes in steps by tier.
+//! also turn (`jitter`) and shrink (`shrink`). Effects age by simulation step, and keep aging through hit-stop, so
+//! the frozen frame still shows them. The hit-stop itself comes in steps by tier.
 //!
 //! Looks only: every random number comes from `fx_rng`, never the run's `rng`, so effects never change the run
 //! (the hit-stop does, as it always has). The numbers are `comic.numbers` in `content/game.json`, tuned in `?fx`.
