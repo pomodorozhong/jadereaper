@@ -44,11 +44,7 @@ export const PART_IDS = {
   "tuft": 39,
   "shard": 40,
   "burst": 41,
-  "rays": 42,
-  "ticks": 43,
-  "speed": 44,
-  "smear": 45,
-  "sfx": 46
+  "rays": 42
 };
 
 export const EVENT = {
@@ -79,12 +75,11 @@ export const EVENT = {
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
 
 /** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
-export const COMIC_KEYS = ["hold","light_drawings","heavy_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","ink","marks_size","marks_count","crack","rays_size","star_size","star_spikes","zigzag","star_rays","star_r","star_g","star_b","speed_lines","speed_count","speed_len","smear","smear_drawings","word_star","word_kill","word_heavy","word_gap","word_drawings","word_w","word_h","word_lift","word_r","word_g","word_b"];
-/** The comic hit effects: `numbers` the core uses, `text` how the SFX words are drawn (src/comic.js). */
+export const COMIC_KEYS = ["hold","heavy_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","rays_size","ink","star_size","star_spikes","star_r","star_g","star_b"];
+/** The comic hit effects' numbers (`numbers`), which the core uses. */
 export const COMIC = {
   "numbers": {
     "hold": 4,
-    "light_drawings": 2,
     "heavy_drawings": 2,
     "star_drawings": 3,
     "light_stop": 2,
@@ -97,43 +92,13 @@ export const COMIC = {
     "jitter": 0,
     "shrink": 0,
     "lift": 0.35,
-    "ink": 0.75,
-    "marks_size": 20,
-    "marks_count": 3,
-    "crack": 1,
     "rays_size": 28,
+    "ink": 0.75,
     "star_size": 18,
     "star_spikes": 9,
-    "zigzag": 0,
-    "star_rays": 0,
     "star_r": 0.97,
     "star_g": 0.94,
-    "star_b": 0.86,
-    "speed_lines": 1,
-    "speed_count": 4,
-    "speed_len": 0.7,
-    "smear": 1,
-    "smear_drawings": 2,
-    "word_star": 0.5,
-    "word_kill": 0,
-    "word_heavy": 0,
-    "word_gap": 0.4,
-    "word_drawings": 6,
-    "word_w": 30,
-    "word_h": 25,
-    "word_lift": 36,
-    "word_r": 0.95,
-    "word_g": 0.92,
-    "word_b": 0.84
-  },
-  "text": {
-    "font": "Bakudai",
-    "fill": "#2b2622",
-    "stroke": "#fffdf6",
-    "stroke_width": 3,
-    "size": 0.62,
-    "tilt": 0,
-    "wobble": 0
+    "star_b": 0.86
   }
 };
 

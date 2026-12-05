@@ -242,9 +242,8 @@ function fullLayer(layer) {
 
 function validateComic(comic, problems) {
 	const n = comic?.numbers;
-	const t = comic?.text;
-	if (!n || typeof n !== "object" || !t || typeof t !== "object") {
-		problems.push('"comic" needs a "numbers" and a "text" object');
+	if (!n || typeof n !== "object") {
+		problems.push('"comic" needs a "numbers" object');
 		return;
 	}
 	for (const k of COMIC_KEYS)
@@ -252,12 +251,8 @@ function validateComic(comic, problems) {
 	for (const k of Object.keys(n))
 		if (!COMIC_KEYS.includes(k))
 			problems.push(`comic.numbers has unknown field "${k}"`);
-	for (const [k, type] of Object.entries(COMIC_TEXT_KEYS))
-		if (type === "number" ? !isNum(t[k]) : typeof t[k] !== "string")
-			problems.push(`comic.text: "${k}" should be a ${type}`);
-	for (const k of Object.keys(t))
-		if (!(k in COMIC_TEXT_KEYS))
-			problems.push(`comic.text has unknown field "${k}"`);
+	for (const k of Object.keys(comic))
+		if (k !== "numbers") problems.push(`comic has unknown field "${k}"`);
 }
 
 function validateSounds(sounds, events, problems) {
@@ -355,7 +350,6 @@ function validateSounds(sounds, events, problems) {
  */
 export const COMIC_KEYS = [
 	"hold",
-	"light_drawings",
 	"heavy_drawings",
 	"star_drawings",
 	"light_stop",
@@ -368,46 +362,14 @@ export const COMIC_KEYS = [
 	"jitter",
 	"shrink",
 	"lift",
-	"ink",
-	"marks_size",
-	"marks_count",
-	"crack",
 	"rays_size",
+	"ink",
 	"star_size",
 	"star_spikes",
-	"zigzag",
-	"star_rays",
 	"star_r",
 	"star_g",
 	"star_b",
-	"speed_lines",
-	"speed_count",
-	"speed_len",
-	"smear",
-	"smear_drawings",
-	"word_star",
-	"word_kill",
-	"word_heavy",
-	"word_gap",
-	"word_drawings",
-	"word_w",
-	"word_h",
-	"word_lift",
-	"word_r",
-	"word_g",
-	"word_b",
 ];
-/** How the SFX words' text is drawn (`comic.text`): its font, fill and outline colours, outline width in pixels,
- * size as a share of the word's paper burst, the tilt of the word and the wobble of each letter, in radians. */
-export const COMIC_TEXT_KEYS = {
-	font: "string",
-	fill: "string",
-	stroke: "string",
-	stroke_width: "number",
-	size: "number",
-	tilt: "number",
-	wobble: "number",
-};
 
 export const SHEET_KEYS = [
 	"aim",
@@ -905,7 +867,7 @@ export function generate(content) {
 		"",
 		"/** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */",
 		`export const COMIC_KEYS = ${JSON.stringify(COMIC_KEYS)};`,
-		"/** The comic hit effects: `numbers` the core uses, `text` how the SFX words are drawn (src/comic.js). */",
+		"/** The comic hit effects' numbers (`numbers`), which the core uses. */",
 		`export const COMIC = ${JSON.stringify(content.comic, null, 2)};`,
 	);
 	for (const table of Object.keys(TABLES)) {

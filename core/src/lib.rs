@@ -8,7 +8,6 @@
 //! - state: `STATE_FLOATS` floats for the HUD (layout in `Game::write_state`)
 //! - anims: `jr_anim_count()` x `anim::ANIM_FLOATS` floats, each character's animation state (layout in `anim.rs`)
 //! - events: `jr_event_count()` x 4 floats `[type, x, y, value]` for sound
-//! - words: `jr_word_count()` x `comic::WORD_FLOATS` floats, the SFX words to letter over the scene
 
 pub mod anim;
 pub mod boss;
@@ -263,17 +262,6 @@ pub extern "C" fn jr_anims_ptr() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn jr_anim_count() -> u32 {
     g().anims.len() as u32
-}
-
-/// The SFX words drawn this frame, `comic::WORD_FLOATS` floats each (layout in `comic.rs`), for the host to letter.
-#[no_mangle]
-pub extern "C" fn jr_words_ptr() -> *const f32 {
-    g().words.as_ptr() as *const f32
-}
-
-#[no_mangle]
-pub extern "C" fn jr_word_count() -> u32 {
-    g().words.len() as u32
 }
 
 #[no_mangle]

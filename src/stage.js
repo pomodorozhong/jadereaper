@@ -88,7 +88,7 @@ export const SCENES = {
 		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
 	},
 	lunge_through: {
-		label: "Lunge through two blots (18 damage: ink rays; speed lines)",
+		label: "Lunge through two blots (18 damage: ink rays)",
 		sounds: [],
 		length: 1.6,
 		setup(core) {

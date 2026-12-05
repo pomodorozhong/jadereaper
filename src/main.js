@@ -20,7 +20,6 @@ import { BAKE, SIZE, SIZE_ORDER } from "./characters.js";
 import { RIGS, SHEET_KEYS } from "./content.js";
 import { addGallery } from "./gallery.js";
 import { addSoundGallery } from "./sounds.js";
-import { createWords } from "./comic.js";
 import { addFxGallery, applyComic } from "./fxgallery.js";
 import { SCENE_ZOOM } from "./stage.js";
 
@@ -398,8 +397,6 @@ async function boot() {
 	// ?gallery shows every rig in every pose instead of the game, with the ?debug panel to tune them.
 	const params = new URLSearchParams(location.search);
 	const gallery = params.has("gallery") ? addGallery(core, canvas) : null;
-	// SFX words lettered over the scene; the core draws their paper (src/comic.js).
-	const words = createWords();
 	if (params.has("debug") || gallery) {
 		addDebugPanel(renderer, core);
 		// Sounds tuned in ?sounds play in the game here; the plain game always uses content/game.json.
@@ -408,13 +405,13 @@ async function boot() {
 		for (const [name, voice] of Object.entries(loadDebugValues().voices ?? {}))
 			audio.setVoice(name, voice);
 		// Comic effects tuned in ?fx too.
-		applyComic(core, words, loadDebugValues().comic);
+		applyComic(core, loadDebugValues().comic);
 	}
-	// ?fx replays a hit on a loop with sliders for every comic hit effect and the SFX words' lettering.
+	// ?fx replays a hit on a loop with sliders for the comic hit effects and the hit-stop.
 	const fx = params.has("fx")
 		? addFxGallery(
 				{ load: loadDebugValues, save: saveDebugValues },
-				{ core, canvas, words },
+				{ core, canvas },
 			)
 		: null;
 	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.
@@ -793,10 +790,6 @@ async function boot() {
 			s[STATE.CAM_X],
 			s[STATE.CAM_Y],
 		);
-		words.draw(core, canvas.getBoundingClientRect(), view, [
-			s[STATE.CAM_X],
-			s[STATE.CAM_Y],
-		]);
 		requestAnimationFrame(frame);
 	}
 	requestAnimationFrame(frame);

@@ -293,23 +293,15 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       s.light = 0.55 * dab(sdSeg(q, vec2f(-0.12, 0.6), vec2f(-0.04, -0.55)) - 0.07);
     }
     // Comic hit effects (core/src/comic.rs). Each drawing has its own seed, so each looks a little different.
-    case P_BURST { // an impact star cut from coloured paper, a zigzag inked inside; seed: spikes + variant (0..1),
-      // negative for a plain star with no zigzag
-      let n = max(floor(abs(seed)), 5.0);
-      let v = fract(abs(seed));
+    case P_BURST { // an impact star cut from plain paper; seed: spikes + variant (0..1)
+      let n = max(floor(seed), 5.0);
+      let v = fract(seed);
       let ang = atan2(q.y, q.x) + 3.14159265;
       let f = ang / 6.2831853 * n;
       let edge = abs(fract(f) * 2.0 - 1.0);   // 1 at a spike's tip, 0 between two
       let tip = 0.72 + 0.28 * hash21(vec2f(round(f) % n, v * 61.0));
       let r = mix(0.46, tip, pow(edge, 1.6));
       s.d = (length(q) - r) * m * 0.75;
-      // The zigzag: a smaller star at twice the spikes, as an ink line.
-      let e2 = abs(fract(f * 2.0 + 0.5 * v) * 2.0 - 1.0);
-      let r2 = mix(0.2, 0.36, e2);
-      if (seed > 0.0) {
-        s.ink = 0.95 * dab((abs(length(q) - r2) - 0.035) * 3.0);
-        s.light = 0.6 * dab(length(q) - 0.14);
-      }
     }
     case P_RAYS { // sharp ink rays round an impact ("uni flash"), uneven in length and angle
       var d = 1e3;
@@ -330,52 +322,6 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
         d = min(d, wd);
       }
       s.d = d * m;
-    }
-    case P_TICKS { // one emanata tick: a short curved ink stroke along x, thick in the middle and pointed at the ends
-      let c = 0.45;
-      let dy = q.y - c * (q.x * q.x - 0.5);
-      let w = 0.42 * (1.0 - q.x * q.x);
-      s.d = max(abs(dy) * h.y - w * h.y, (abs(q.x) - 1.0) * h.x);
-    }
-    case P_SPEED { // speed lines along x, uneven in length and weight; seed: lines + variant (0..1)
-      let n = i32(clamp(floor(seed), 1.0, 16.0));
-      let v = fract(seed);
-      var d = 1e3;
-      for (var k = 0; k < n; k++) {
-        let hk = hash21(vec2f(f32(k), v * 43.0 + 2.0));
-        let y = (-0.85 + 1.7 * (f32(k) + 0.5) / f32(n) + 0.2 * (hk - 0.5)) * h.y;
-        let x0 = (-1.0 + 0.6 * hash21(vec2f(f32(k) + 5.0, v * 43.0))) * h.x;
-        let x1 = (1.0 - 0.6 * hash21(vec2f(f32(k) + 7.0, v * 43.0))) * h.x;
-        let th = 0.3 + 0.6 * hash21(vec2f(f32(k) + 11.0, v * 43.0));
-        // Thinner towards the trailing (-x) end.
-        let tx = clamp((p.x - x0) / max(x1 - x0, 1.0), 0.0, 1.0);
-        d = min(d, sdSeg(p, vec2f(x0, y), vec2f(x1, y)) - th * (0.35 + 0.65 * tx));
-      }
-      s.d = d;
-    }
-    case P_SMEAR { // a dry-brush smear of a swing: a crescent opening towards +x, streaked; seed 1 or more mirrors it
-      var qq = q;
-      if (seed >= 1.0) { qq.y = -qq.y; }
-      let v = fract(seed);
-      let ang = atan2(qq.y, qq.x);
-      let along = clamp((ang + 1.7) / 3.4, 0.0, 1.0);   // 0 the tail, 1 the head
-      let r = length(qq);
-      let width = 0.13 * smoothstep(0.0, 0.8, along) * (1.0 - smoothstep(0.92, 1.0, along));
-      var d = abs(r - 0.78) - width;
-      if (abs(ang) > 1.7) { d = 1e3; }
-      // Bristle streaks along the arc, breaking up more towards the tail.
-      let streak = vnoise(vec2f((r - 0.78) * 38.0, v * 13.0 + along * 1.5));
-      let gaps = streak - mix(0.75, 0.25, along);
-      s.d = max(d, -gaps * 0.06) * m;
-    }
-    case P_SFX { // the paper an SFX word is lettered on: a jagged burst, uneven spikes all round
-      let ang = atan2(q.y, q.x) + 3.14159265;
-      let n = 16.0;
-      let f = ang / 6.2831853 * n;
-      let edge = abs(fract(f) * 2.0 - 1.0);
-      let tip = 0.14 + 0.16 * hash21(vec2f(round(f) % n, seed * 71.0));
-      let r = 0.8 + tip * pow(edge, 2.0);
-      s.d = (length(q) - r) * m * 0.8;
     }
     case P_GROUND_SHADOW { // soft ground shadow
       s.d = (length(q) - 0.6) * m;
