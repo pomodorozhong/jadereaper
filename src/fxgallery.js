@@ -84,7 +84,7 @@ const RANGES = {
 		8,
 		1,
 		6,
-		"60 Hz frames each drawing is held: 4 is about 15 drawings a second",
+		"60 Hz frames each drawing is held: 1 is a new drawing every frame, 5 is film on twos",
 	],
 	jitter: [0, 2, 0.05, 6, "How far each drawing turns at random, in radians"],
 	shrink: [
@@ -150,7 +150,7 @@ const RAY_KEYS = [
 export const PRESETS = {
 	default: {
 		label: "Ink rays + paper star",
-		tip: "The defaults: ink rays on every hit, the paper star instead from 34 damage",
+		tip: "The defaults: ink rays on every hit, the paper star instead from 30 damage",
 	},
 	ink_rays: {
 		label: "Ink rays only",

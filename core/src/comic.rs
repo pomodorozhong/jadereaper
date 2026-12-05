@@ -11,8 +11,9 @@
 //!
 //! A kill draws its effect `kill_size` times bigger and freezes at least `kill_stop` frames.
 //!
-//! Each effect is a short run of drawings, each held for `hold` 60 Hz frames (4 is about 15 drawings a second; film
-//! on twos would be 5), not a smooth fade: each drawing is a new variant of its shape, and can also turn (`jitter`)
+//! Each effect is a short run of drawings, each held for `hold` 60 Hz frames (1, the default, is a new drawing
+//! every frame; film on twos would be 5), not a smooth fade: each drawing is a new variant of its shape, and can
+//! also turn (`jitter`)
 //! and shrink (`shrink`). Effects age by simulation step, and keep aging through hit-stop, so the frozen frame still
 //! shows them. The hit-stop itself comes in steps by tier.
 //!
@@ -191,6 +192,15 @@ mod tests {
     #[test]
     fn damage_alone_picks_rays_or_a_paper_star_and_a_kill_stops_longest() {
         let mut g = game();
+        // Its own freezes and kill size, so the steps can be told apart whatever the defaults are.
+        let t = &mut g.comic_tune;
+        (
+            t.light_stop,
+            t.heavy_stop,
+            t.star_stop,
+            t.kill_stop,
+            t.kill_size,
+        ) = (2.0, 4.0, 5.0, 6.0, 1.2);
         let (heavy, star) = (g.comic_tune.heavy_damage, g.comic_tune.star_damage);
         let light_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, false);
         assert_eq!(
