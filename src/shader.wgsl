@@ -26,8 +26,8 @@ struct Globals {
   fade_tone: f32,  // what far paper shifts towards: 0 the ground, 1 shade
   fade_curve: f32, // the ramp's shape: the shift grows as (distance / fade_dist) to this power
   // The comic hit effect's touch marks (comic.numbers touch_* in content/game.json, tuned in ?fx):
-  touch_a: vec4f,  // stars, spread, star size, stroke width (shares of the cluster's radius)
-  touch_b: vec4f,  // spikes, dip radius (share of the tips'), gap next to each dip, share of spikes left out
+  touch_a: vec4f,  // stroke width (world units), spikes, dip radius (share of the tips'), gap next to each dip
+  touch_b: vec4f,  // share of spikes left out, then unused
 };
 
 // The instance's part is id + 64 * pose (core/src/defs.rs, PART_SLOTS), so traced parts show their own
@@ -119,46 +119,29 @@ fn sdHeart(p0: vec2f) -> f32 {
   return sqrt(min(dot2(p - vec2f(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
 }
 
-// Touch marks (comic hit effects, core/src/comic.rs): a few small stars drawn round the point of contact, like the
-// marks where Peni touches Noir's arm in Into the Spider-Verse. Each star is an outline that never closes: every
-// spike is two short strokes meeting at its tip, and they stop short of the dips between spikes, so neighbouring
-// spikes do not join. q is in the cluster's unit space; returns the distance to the nearest stroke's centre line in
-// those units (the caller gives the stroke its width).
+// Touch marks (comic hit effects, core/src/comic.rs): small stars drawn round the point of contact, like the marks
+// where Peni touches Noir's arm in Into the Spider-Verse. The core places, sizes and turns each star; this draws one.
+// Its outline never closes: every spike is two short strokes meeting at its tip, and they stop short of the dips
+// between spikes, so neighbouring spikes do not join. q is in the star's unit space (tips at about 1); the seed picks
+// the spikes' lengths and which are left out. Returns the distance to the nearest stroke's centre line in those units
+// (the caller gives the stroke its width).
 fn touchMarks(q: vec2f, seed: f32) -> f32 {
-  let n = i32(clamp(G.touch_a.x, 1.0, 8.0));
-  let spread = G.touch_a.y;
-  let size = G.touch_a.z;
-  let spikes = i32(clamp(round(G.touch_b.x), 3.0, 16.0));
-  let inner = G.touch_b.y;    // the dips' radius, as a share of the tips'
-  let gap = G.touch_b.z;      // share of each stroke left out next to the dip
-  let missing = G.touch_b.w;  // share of spikes left out
+  let spikes = i32(clamp(round(G.touch_a.y), 3.0, 16.0));
+  let inner = G.touch_a.z;    // the dips' radius, as a share of the tips'
+  let gap = G.touch_a.w;      // share of each stroke left out next to the dip
+  let missing = G.touch_b.x;  // share of spikes left out
+  let step = 6.2831853 / f32(spikes);
   var d = 1e3;
-  for (var k = 0; k < n; k++) {
-    let fk = f32(k);
-    let h1 = hash21(vec2f(fk, seed * 37.0 + 1.0));
-    let h2 = hash21(vec2f(fk + 7.0, seed * 41.0));
-    let h3 = hash21(vec2f(fk + 13.0, seed * 43.0));
-    let h4 = hash21(vec2f(fk + 19.0, seed * 47.0));
-    // Spread round the middle, each star in its own slice of the circle.
-    let a = (fk + 0.25 + 0.5 * h1) / f32(n) * 6.2831853 + seed * 6.2831853;
-    let c = vec2f(cos(a), sin(a)) * spread * (0.35 + 0.65 * h2);
-    let sz = size * (0.7 + 0.6 * h3);
-    let lp = (q - c) / sz;
-    let turn = h4 * 6.2831853;
-    let step = 6.2831853 / f32(spikes);
-    var dk = 1e3;
-    for (var i = 0; i < spikes; i++) {
-      let fi = f32(i);
-      if (hash21(vec2f(fi + fk * 17.0, seed * 67.0)) < missing) { continue; }
-      let ta = turn + fi * step;
-      let tip = vec2f(cos(ta), sin(ta)) * (0.75 + 0.25 * hash21(vec2f(fi + fk * 5.0, seed * 71.0)));
-      let lo = vec2f(cos(ta - step * 0.5), sin(ta - step * 0.5)) * inner;
-      let hi = vec2f(cos(ta + step * 0.5), sin(ta + step * 0.5)) * inner;
-      // Each stroke runs from the tip towards a dip and stops `gap` of the way short of it.
-      dk = min(dk, sdSeg(lp, tip, mix(lo, tip, gap)));
-      dk = min(dk, sdSeg(lp, tip, mix(hi, tip, gap)));
-    }
-    d = min(d, dk * sz);
+  for (var i = 0; i < spikes; i++) {
+    let fi = f32(i);
+    if (hash21(vec2f(fi, seed * 67.0)) < missing) { continue; }
+    let ta = fi * step;
+    let tip = vec2f(cos(ta), sin(ta)) * (0.75 + 0.25 * hash21(vec2f(fi + 5.0, seed * 71.0)));
+    let lo = vec2f(cos(ta - step * 0.5), sin(ta - step * 0.5)) * inner;
+    let hi = vec2f(cos(ta + step * 0.5), sin(ta + step * 0.5)) * inner;
+    // Each stroke runs from the tip towards a dip and stops `gap` of the way short of it.
+    d = min(d, sdSeg(q, tip, mix(lo, tip, gap)));
+    d = min(d, sdSeg(q, tip, mix(hi, tip, gap)));
   }
   return d;
 }
@@ -352,7 +335,7 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
     }
     case P_TOUCH, P_TOUCH_CUT { // touch marks round a contact; their shape is G.touch_a and G.touch_b
       // Strokes are never thinner than 1.5 pixels, so small marks still read.
-      s.d = touchMarks(q, seed) * m - max(G.touch_a.w * m, 1.5 * G.px);
+      s.d = touchMarks(q, seed) * m - max(G.touch_a.x, 1.5 * G.px);
     }
     case P_GROUND_SHADOW { // soft ground shadow
       s.d = (length(q) - 0.6) * m;

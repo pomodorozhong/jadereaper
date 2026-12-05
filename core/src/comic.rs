@@ -142,6 +142,64 @@ impl Game {
         (stop.max(0.0) - 0.5).max(0.0) * STEP
     }
 
+    /// Draw a cluster of touch marks, drawing `k`: each star's place, size, turn and shape come from the effect's own
+    /// seed (fixed for its whole life) moved towards a fresh one for this drawing by `touch_move`, `touch_resize`,
+    /// `touch_spin` and `touch_reshape`. From drawing `touch_settle` on, the stars hold still. `touch_pop` makes the
+    /// first drawing bigger, and `touch_stagger` brings the stars in one after another, this many drawings apart.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_touch(
+        &mut self,
+        c: &Comic,
+        k: u32,
+        x: f32,
+        y: f32,
+        r: f32,
+        turn: f32,
+        part: f32,
+        ink: [f32; 4],
+    ) {
+        let t = self.comic_tune;
+        let n = t.touch_count.round().clamp(1.0, 8.0) as u32;
+        // The drawing whose variant shows: changes stop once the stars settle.
+        let ke = k.min(t.touch_settle.round().max(0.0) as u32);
+        let pop = if k == 0 { t.touch_pop.max(0.1) } else { 1.0 };
+        let stagger = t.touch_stagger.round().max(0.0) as u32;
+        for j in 0..n {
+            if k < j * stagger {
+                continue;
+            }
+            let fj = j as f32;
+            let base = |salt: f32| vary(c.seed, 0, salt + fj * 10.0);
+            let now = |salt: f32| vary(c.seed, ke, salt + fj * 10.0);
+            let mix = |a: f32, b: f32, w: f32| a + (b - a) * w.clamp(0.0, 1.0);
+            // Spread round the middle, each star in its own slice of the circle.
+            let slice = TAU / n as f32;
+            let a = c.rot
+                + (fj + 0.25 + 0.5 * base(1.0)) * slice
+                + t.touch_move * (now(1.0) - 0.5) * slice;
+            let dist = t.touch_spread * (0.35 + 0.65 * mix(base(2.0), now(2.0), t.touch_move));
+            let size = t.touch_mark * (0.7 + 0.6 * mix(base(3.0), now(3.0), t.touch_resize));
+            let spin = base(4.0) * TAU + t.touch_spin * (now(4.0) - 0.5) * TAU;
+            let shape = if t.touch_reshape > 0.0 {
+                now(5.0)
+            } else {
+                base(5.0)
+            };
+            let sr = size * r * pop;
+            self.put(
+                x + a.cos() * dist * r,
+                y + a.sin() * dist * r,
+                sr,
+                sr,
+                spin + turn,
+                part,
+                0.0,
+                shape,
+                ink,
+            );
+        }
+    }
+
     /// Draw every comic effect, above everything else.
     pub(crate) fn draw_comics(&mut self) {
         let t = self.comic_tune;
@@ -164,7 +222,7 @@ impl Game {
             let dseed = vary(c.seed, k, 2.0);
             let (x, y) = (c.x, c.y - c.z);
             match c.kind {
-                ComicKind::Touch => self.put(x, y, r, r, c.rot + turn, touch, 0.0, dseed, ink),
+                ComicKind::Touch => self.draw_touch(&c, k, x, y, r, turn, touch, ink),
                 ComicKind::Star => self.put(
                     x,
                     y,
@@ -242,12 +300,37 @@ mod tests {
             };
             let marks = count(&[P_TOUCH, P_TOUCH_CUT]);
             let stars = count(&[P_BURST]);
-            assert_eq!(
-                marks + stars,
-                1,
+            // Exactly one kind: a cluster of touch stars, or one paper star.
+            assert!(
+                (marks > 0) != (stars > 0) && stars <= 1,
                 "{dmg} damage drew {marks} touch marks and {stars} stars"
             );
         }
+    }
+
+    #[test]
+    fn touch_marks_hold_still_once_settled() {
+        let mut g = game();
+        let t = &mut g.comic_tune;
+        (t.hold, t.touch_drawings, t.touch_settle) = (1.0, 6.0, 2.0);
+        (t.touch_move, t.touch_spin, t.touch_resize, t.touch_reshape) = (1.0, 1.0, 1.0, 1.0);
+        g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, false);
+        let marks = |g: &mut Game| {
+            g.update(0.0);
+            g.inst
+                .iter()
+                .filter(|i| [P_TOUCH, P_TOUCH_CUT].contains(&(i.part % PART_SLOTS)))
+                .map(|i| (i.x, i.y, i.hw, i.rot, i.seed))
+                .collect::<Vec<_>>()
+        };
+        let mut seen = vec![marks(&mut g)];
+        for _ in 0..4 {
+            g.tick_comics();
+            seen.push(marks(&mut g));
+        }
+        assert_ne!(seen[0], seen[1], "the marks change before they settle");
+        assert_eq!(seen[2], seen[3], "settled marks hold still");
+        assert_eq!(seen[2], seen[4]);
     }
 
     #[test]

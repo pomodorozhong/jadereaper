@@ -305,14 +305,14 @@ export async function createRenderer(canvas) {
 			Math.max(0.05, LOOK.depthDist),
 			LOOK.depthTone,
 			Math.max(0.05, LOOK.depthCurve),
-			touch.touch_count,
-			touch.touch_spread,
-			touch.touch_mark,
 			touch.touch_width,
 			touch.touch_spikes,
 			touch.touch_inner,
 			touch.touch_gap,
 			touch.touch_missing,
+			0,
+			0,
+			0,
 		]);
 		device.queue.writeBuffer(globalsBuf, 0, globals);
 		const n = Math.min(count, MAX_INSTANCES);
