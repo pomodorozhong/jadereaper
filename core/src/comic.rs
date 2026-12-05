@@ -8,8 +8,8 @@
 //!   says where it is (`Game::words`); the host letters the word over it (`src/comic.js`), from `src/i18n.js`.
 //! - Melee swings leave a dry-brush smear behind the cut, and lunges and charges a few speed lines along their path.
 //!
-//! Every effect is a short run of drawings, each held for `hold` 60 Hz frames (5 is film on twos: 2 frames at
-//! 24 fps, about 12 drawings a second), not a smooth fade: each
+//! Every effect is a short run of drawings, each held for `hold` 60 Hz frames (4 is about 15 drawings a second;
+//! film on twos would be 5), not a smooth fade: each
 //! drawing gets its own variant, a new turn and a slightly smaller size, so repeats never look the same. Effects age
 //! by simulation step, and keep aging through hit-stop, so the frozen frame still pops. The hit-stop itself comes
 //! in steps by tier: `light_stop`, `heavy_stop` and `kill_stop` frames.
@@ -143,8 +143,8 @@ impl Game {
         // The point of contact: the side facing the attacker, partway up the body.
         let (cx, cy) = (x - hx * r * 0.8, y - hy * r * 0.4);
         let z = r * 2.0 * t.lift;
-        // Bigger enemies get bigger bursts, up to a little over twice the size.
-        let big = (r / 16.0).sqrt().clamp(1.0, 2.2);
+        // Bigger enemies get bigger bursts, up to 1.6 times the size.
+        let big = (r / 16.0).sqrt().clamp(1.0, 1.6);
         let back = if hx.abs() + hy.abs() > 1e-3 {
             (-hy).atan2(-hx)
         } else {
@@ -167,7 +167,7 @@ impl Game {
             }
             Tier::Heavy | Tier::Kill => {
                 let (size, n) = if tier == Tier::Kill {
-                    (t.burst_size * 1.35, t.kill_drawings)
+                    (t.burst_size * 1.2, t.kill_drawings)
                 } else {
                     (t.burst_size, t.heavy_drawings)
                 };
@@ -238,7 +238,7 @@ impl Game {
         );
         s.rot = rot - 0.55 * sweep;
         s.width = sweep;
-        s.color = [color[0], color[1], color[2], 0.5];
+        s.color = [color[0], color[1], color[2], 0.3];
         self.add_comic(s);
     }
 
@@ -420,7 +420,8 @@ mod tests {
             seen.push(burst(&mut g));
         }
         for f in 1..seen.len() {
-            let same = seen[f].rot == seen[f - 1].rot && seen[f].hw == seen[f - 1].hw;
+            // Each drawing is a new variant of the shape (its seed), even with no turn or shrink.
+            let same = seen[f].seed == seen[f - 1].seed;
             assert_eq!(same, !(f as u32).is_multiple_of(hold), "frame {f}");
         }
         g.tick_comics();

@@ -42,7 +42,7 @@ const RANGES = {
 };
 /** What each number does, for its tooltip. */
 const HELP = {
-	hold: "60 Hz frames each drawing is held: 5 is film on twos (2 frames at 24 fps)",
+	hold: "60 Hz frames each drawing is held: 4 is about 15 drawings a second",
 	light_drawings: "Drawings a light hit's marks show",
 	heavy_drawings: "Drawings a heavy hit's burst shows",
 	kill_drawings: "Drawings a kill's burst shows",

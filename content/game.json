@@ -51,16 +51,16 @@
 
   "comic": {
     "numbers": {
-      "hold": 5, "light_drawings": 2, "heavy_drawings": 3, "kill_drawings": 3,
+      "hold": 4, "light_drawings": 2, "heavy_drawings": 2, "kill_drawings": 3,
       "light_stop": 2, "heavy_stop": 4, "kill_stop": 6, "heavy_damage": 16,
-      "jitter": 0.6, "shrink": 0.12, "lift": 0.55,
-      "burst_size": 46, "burst_spikes": 11, "rays_size": 1.75, "burst_r": 0.98, "burst_g": 0.86, "burst_b": 0.45,
-      "marks_size": 32, "marks_count": 3,
+      "jitter": 0, "shrink": 0, "lift": 0.35,
+      "burst_size": 26, "burst_spikes": 11, "rays_size": 1.45, "burst_r": 0.97, "burst_g": 0.94, "burst_b": 0.86,
+      "marks_size": 20, "marks_count": 3,
       "speed_lines": 1, "speed_count": 7, "speed_len": 1, "smear": 1, "smear_drawings": 2,
-      "word_kill": 0.6, "word_heavy": 0.2, "word_gap": 0.4, "word_drawings": 9,
-      "word_w": 64, "word_h": 40, "word_lift": 46, "word_r": 0.86, "word_g": 0.33, "word_b": 0.24
+      "word_kill": 0.35, "word_heavy": 0.1, "word_gap": 0.4, "word_drawings": 6,
+      "word_w": 30, "word_h": 25, "word_lift": 36, "word_r": 0.95, "word_g": 0.92, "word_b": 0.84
     },
-    "text": { "font": "Bakudai", "fill": "#fffdf6", "stroke": "#2b2622", "stroke_width": 5, "size": 0.62, "tilt": 0.22, "wobble": 0.18 }
+    "text": { "font": "Bakudai", "fill": "#2b2622", "stroke": "#fffdf6", "stroke_width": 3, "size": 0.62, "tilt": 0, "wobble": 0 }
   },
 
   "events": ["hit", "kill", "pickup", "levelup", "hurt", "slash", "shoot", "pulse", "death", "heal", "elite", "strike", "clear", "win", "enrage", "boss_down", "grab", "stance", "finisher", "reaction", "poison"],
