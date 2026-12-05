@@ -113,7 +113,7 @@ impl ComicTune {
         lift: 0.35,
         touch_size: 36.0,
         ink: 1.0,
-        touch_paper: 0.0,
+        touch_paper: 1.0,
         touch_r: 0.17,
         touch_g: 0.15,
         touch_b: 0.13,
