@@ -1,10 +1,13 @@
 //! Comic hit effects (#69): one small drawing laid over the scene where a hard hit lands, after the hand-drawn
-//! effects of comic books and the Spider-Verse films, restyled as paper and ink. A hit gets at most one, picked by
-//! its damage alone, whether or not it kills:
+//! effects of comic books and the Spider-Verse films, restyled as paper and ink. Every hit gets exactly one, picked
+//! by its damage alone, whether or not it kills:
 //!
-//! - Under `heavy_damage`: nothing; only the hit-stop.
-//! - From `heavy_damage`: a ring of thin ink rays round the point of contact.
+//! - Under `star_damage`: a ring of thin ink rays round the point of contact, its shape set by the `rays_*`
+//!   numbers (drawn by the shader from its globals, see `src/renderer.js`).
 //! - From `star_damage`: a small star cut from plain paper, instead of the rays.
+//!
+//! The hit-stop is longer for harder hits: `light_stop` under `heavy_damage`, `heavy_stop` from it, `star_stop` for
+//! the paper star.
 //!
 //! A kill draws its effect `kill_size` times bigger and freezes at least `kill_stop` frames.
 //!
@@ -28,9 +31,9 @@ const INK: [f32; 4] = [0.17, 0.15, 0.13, 1.0];
 /// How hard a hit was, by its damage, which picks its effect and its hit-stop.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tier {
-    /// No drawing.
+    /// Ink rays and a short hit-stop.
     Light,
-    /// Ink rays.
+    /// Ink rays and a longer hit-stop.
     Heavy,
     /// A paper star.
     Star,
@@ -107,30 +110,27 @@ impl Game {
     ) -> f32 {
         let t = self.comic_tune;
         let tier = t.tier(dmg);
-        let effect = match tier {
-            Tier::Light => None,
-            Tier::Heavy => Some((ComicKind::Rays, t.rays_size, t.heavy_drawings)),
-            Tier::Star => Some((ComicKind::Star, t.star_size, t.star_drawings)),
+        let (kind, size, n) = match tier {
+            Tier::Light | Tier::Heavy => (ComicKind::Rays, t.rays_size, t.rays_drawings),
+            Tier::Star => (ComicKind::Star, t.star_size, t.star_drawings),
         };
-        if let Some((kind, size, n)) = effect {
-            // Bigger enemies get bigger effects, up to 1.6 times the size; a kill's is `kill_size` times bigger.
-            let big = (r / 16.0).sqrt().clamp(1.0, 1.6) * if kill { t.kill_size } else { 1.0 };
-            let seed = self.fx_rng.f();
-            let rot = self.fx_rng.f() * TAU;
-            if self.comics.len() < MAX_COMICS {
-                // The point of contact: the side facing the attacker, partway up the body.
-                self.comics.push(Comic {
-                    kind,
-                    x: x - hx * r * 0.8,
-                    y: y - hy * r * 0.4,
-                    z: r * 2.0 * t.lift,
-                    rot,
-                    size: size * big,
-                    age: 0,
-                    drawings: frames(n),
-                    seed,
-                });
-            }
+        // Bigger enemies get bigger effects, up to 1.6 times the size; a kill's is `kill_size` times bigger.
+        let big = (r / 16.0).sqrt().clamp(1.0, 1.6) * if kill { t.kill_size } else { 1.0 };
+        let seed = self.fx_rng.f();
+        let rot = self.fx_rng.f() * TAU;
+        if self.comics.len() < MAX_COMICS {
+            // The point of contact: the side facing the attacker, partway up the body.
+            self.comics.push(Comic {
+                kind,
+                x: x - hx * r * 0.8,
+                y: y - hy * r * 0.4,
+                z: r * 2.0 * t.lift,
+                rot,
+                size: size * big,
+                age: 0,
+                drawings: frames(n),
+                seed,
+            });
         }
         let stop = match tier {
             Tier::Light => t.light_stop,
@@ -189,11 +189,15 @@ mod tests {
     }
 
     #[test]
-    fn damage_alone_picks_nothing_rays_or_a_paper_star_and_a_kill_stops_longest() {
+    fn damage_alone_picks_rays_or_a_paper_star_and_a_kill_stops_longest() {
         let mut g = game();
         let (heavy, star) = (g.comic_tune.heavy_damage, g.comic_tune.star_damage);
-        let light_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), heavy - 1.0, false);
-        assert!(g.comics.is_empty(), "a light hit draws nothing");
+        let light_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, false);
+        assert_eq!(
+            g.comics.last().unwrap().kind,
+            ComicKind::Rays,
+            "even 1 damage gets rays"
+        );
         let heavy_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), heavy, false);
         assert_eq!(g.comics.last().unwrap().kind, ComicKind::Rays);
         let star_stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), star, false);
@@ -205,13 +209,12 @@ mod tests {
         assert_eq!(g.comics.last().unwrap().kind, ComicKind::Star);
         assert!(g.comics.last().unwrap().size > size);
         assert!(kill_stop >= star_stop);
-        let n = g.comics.len();
         g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 1.0, true);
-        assert_eq!(g.comics.len(), n, "a weak kill draws nothing either");
+        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Rays);
     }
 
     #[test]
-    fn a_hit_shows_one_effect_never_both() {
+    fn every_hit_shows_one_effect_never_both() {
         let mut g = game();
         for dmg in [1.0, 16.0, 20.0, 34.0, 80.0] {
             g.comics.clear();

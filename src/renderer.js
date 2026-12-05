@@ -1,6 +1,7 @@
 // WebGPU renderer: one background pass and one instanced draw of paper parts, each a sheet in 3D.
 import { t } from "./i18n.js";
 import { PART_IDS } from "./data.js";
+import { COMIC } from "./content.js";
 import { BAKE, bakeCharacters } from "./characters.js";
 
 // 18 floats per paper part (Inst in core/src/defs.rs): x, y, half width, half height | rot, part, flash, seed |
@@ -141,7 +142,9 @@ export async function createRenderer(canvas) {
 		throw new Error(t("error.shader", { detail }));
 	}
 
-	const globals = new Float32Array(16);
+	const globals = new Float32Array(24);
+	/** The ink rays' shape (comic.numbers rays_* in content/game.json); ?fx changes it with setRays. */
+	let rays = { ...COMIC.numbers };
 	const globalsBuf = device.createBuffer({
 		size: globals.byteLength,
 		usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -284,7 +287,7 @@ export async function createRenderer(canvas) {
 	 */
 	function draw(memory, ptr, count, camX, camY) {
 		// The shader's Globals: view, cam, res, shadow offset, px, margin, shadow darkness, thickness, depth fade,
-		// distance, tone and curve.
+		// distance, tone and curve, then the ink rays' shape.
 		globals.set([
 			view.w,
 			view.h,
@@ -302,6 +305,14 @@ export async function createRenderer(canvas) {
 			Math.max(0.05, LOOK.depthDist),
 			LOOK.depthTone,
 			Math.max(0.05, LOOK.depthCurve),
+			rays.rays_count,
+			rays.rays_inner,
+			rays.rays_uneven,
+			rays.rays_width,
+			rays.rays_taper,
+			rays.rays_gaps,
+			rays.rays_jitter,
+			rays.rays_curve,
 		]);
 		device.queue.writeBuffer(globalsBuf, 0, globals);
 		const n = Math.min(count, MAX_INSTANCES);
@@ -339,5 +350,10 @@ export async function createRenderer(canvas) {
 		device.queue.writeBuffer(rectsBuf, 0, parts.rects);
 	}
 
-	return { resize, draw, device, rebake };
+	/** Set the ink rays' shape from comic numbers (any object with the rays_* keys). */
+	function setRays(numbers) {
+		rays = { ...COMIC.numbers, ...numbers };
+	}
+
+	return { resize, draw, device, rebake, setRays };
 }

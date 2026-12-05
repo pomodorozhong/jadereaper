@@ -405,13 +405,13 @@ async function boot() {
 		for (const [name, voice] of Object.entries(loadDebugValues().voices ?? {}))
 			audio.setVoice(name, voice);
 		// Comic effects tuned in ?fx too.
-		applyComic(core, loadDebugValues().comic);
+		applyComic(core, renderer, loadDebugValues().comic);
 	}
 	// ?fx replays a hit on a loop with sliders for the comic hit effects and the hit-stop.
 	const fx = params.has("fx")
 		? addFxGallery(
 				{ load: loadDebugValues, save: saveDebugValues },
-				{ core, canvas },
+				{ core, canvas, renderer },
 			)
 		: null;
 	// ?sounds lists every sound recipe to play and tune, with its waveform, envelopes and spectrogram.

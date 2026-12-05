@@ -350,7 +350,7 @@ function validateSounds(sounds, events, problems) {
  */
 export const COMIC_KEYS = [
 	"hold",
-	"heavy_drawings",
+	"rays_drawings",
 	"star_drawings",
 	"light_stop",
 	"heavy_stop",
@@ -364,6 +364,14 @@ export const COMIC_KEYS = [
 	"lift",
 	"rays_size",
 	"ink",
+	"rays_count",
+	"rays_inner",
+	"rays_uneven",
+	"rays_width",
+	"rays_taper",
+	"rays_gaps",
+	"rays_jitter",
+	"rays_curve",
 	"star_size",
 	"star_spikes",
 	"star_r",

@@ -75,12 +75,12 @@ export const EVENT = {
 export const SHEET_KEYS = ["aim","charge","tremble","strike","sag","sag_bend","pop","grab","shake","roll","bob","sway","flex","walk_curl"];
 
 /** The comic hit effects' numbers by name, in the order jr_set_comic numbers them. */
-export const COMIC_KEYS = ["hold","heavy_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","rays_size","ink","star_size","star_spikes","star_r","star_g","star_b"];
+export const COMIC_KEYS = ["hold","rays_drawings","star_drawings","light_stop","heavy_stop","star_stop","kill_stop","heavy_damage","star_damage","kill_size","jitter","shrink","lift","rays_size","ink","rays_count","rays_inner","rays_uneven","rays_width","rays_taper","rays_gaps","rays_jitter","rays_curve","star_size","star_spikes","star_r","star_g","star_b"];
 /** The comic hit effects' numbers (`numbers`), which the core uses. */
 export const COMIC = {
   "numbers": {
     "hold": 4,
-    "heavy_drawings": 2,
+    "rays_drawings": 2,
     "star_drawings": 3,
     "light_stop": 2,
     "heavy_stop": 4,
@@ -94,6 +94,14 @@ export const COMIC = {
     "lift": 0.35,
     "rays_size": 28,
     "ink": 0.75,
+    "rays_count": 18,
+    "rays_inner": 0.5,
+    "rays_uneven": 0.28,
+    "rays_width": 0.045,
+    "rays_taper": 1,
+    "rays_gaps": 0.18,
+    "rays_jitter": 0.6,
+    "rays_curve": 0,
     "star_size": 18,
     "star_spikes": 9,
     "star_r": 0.97,

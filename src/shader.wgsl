@@ -25,6 +25,9 @@ struct Globals {
   fade_dist: f32,  // puppet heights away from the camera, from its ground point, for the full shift
   fade_tone: f32,  // what far paper shifts towards: 0 the ground, 1 shade
   fade_curve: f32, // the ramp's shape: the shift grows as (distance / fade_dist) to this power
+  // The comic hit effect's ink rays (comic.numbers rays_* in content/game.json, tuned in ?fx):
+  rays_a: vec4f,   // count, inner radius, uneven length, width at the base (radii are shares of the ring's radius)
+  rays_b: vec4f,   // taper (1 pointed, 0 even), gaps (share missing), angle jitter (share of spacing), curve
 };
 
 // The instance's part is id + 64 * pose (core/src/defs.rs, PART_SLOTS), so traced parts show their own
@@ -303,23 +306,32 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
       let r = mix(0.46, tip, pow(edge, 1.6));
       s.d = (length(q) - r) * m * 0.75;
     }
-    case P_RAYS { // sharp ink rays round an impact ("uni flash"), uneven in length and angle
+    case P_RAYS { // ink rays round an impact ("uni flash"); their shape is G.rays_a and G.rays_b
+      let n = i32(clamp(G.rays_a.x, 1.0, 64.0));
+      let inner = G.rays_a.y;
+      let uneven = G.rays_a.z;
+      let width = G.rays_a.w;
+      let taper = G.rays_b.x;
+      let gaps = G.rays_b.y;
+      let jitter = G.rays_b.z;
+      let curve = G.rays_b.w;
+      let r = length(q);
+      let th = atan2(q.y, q.x);
       var d = 1e3;
-      let k_n = 18;
-      for (var k = 0; k < k_n; k++) {
+      for (var k = 0; k < n; k++) {
         let hk = hash21(vec2f(f32(k), seed * 37.0 + 1.0));
-        if (hk < 0.18) { continue; }   // a few gaps
-        let a = (f32(k) + 0.6 * (hash21(vec2f(f32(k) + 9.0, seed * 37.0)) - 0.5)) * 6.2831853 / f32(k_n);
-        let dir = vec2f(cos(a), sin(a));
-        let r0 = 0.5 + 0.12 * hk;
-        let r1 = 0.72 + 0.28 * hash21(vec2f(f32(k) + 3.0, seed * 51.0));
-        // Distance to a wedge from r0 (widest) tapering to a point at r1.
-        let along = dot(q, dir);
-        let across = abs(q.x * dir.y - q.y * dir.x);
-        let t = clamp((along - r0) / (r1 - r0), 0.0, 1.0);
-        let w = 0.045 * (1.0 - t);
-        let wd = max(across - w, max(r0 - along, along - r1));
-        d = min(d, wd);
+        if (hk < gaps) { continue; }
+        let r0 = inner + 0.12 * (1.0 - inner) * hash21(vec2f(f32(k) + 5.0, seed * 29.0));
+        let r1 = max(r0 + 0.05, 1.0 - uneven * hash21(vec2f(f32(k) + 3.0, seed * 51.0)));
+        // Along the ray 0 at its root to 1 at its tip; a curve bends it round as it goes out.
+        let t = clamp((r - r0) / (r1 - r0), 0.0, 1.0);
+        let a = (f32(k) + jitter * (hash21(vec2f(f32(k) + 9.0, seed * 37.0)) - 0.5)) * 6.2831853 / f32(n)
+          + curve * t;
+        var da = th - a;
+        da = da - 6.2831853 * round(da / 6.2831853);
+        let across = abs(da) * max(r, 1e-3);
+        let w = width * (1.0 - taper * t);
+        d = min(d, max(across - w, max(r0 - r, r - r1)));
       }
       s.d = d * m;
     }

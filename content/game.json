@@ -47,11 +47,12 @@
 
   "comic": {
     "numbers": {
-      "hold": 4, "heavy_drawings": 2, "star_drawings": 3,
+      "hold": 4, "rays_drawings": 2, "star_drawings": 3,
       "light_stop": 2, "heavy_stop": 4, "star_stop": 5, "kill_stop": 6,
       "heavy_damage": 16, "star_damage": 34, "kill_size": 1.2,
       "jitter": 0, "shrink": 0, "lift": 0.35,
       "rays_size": 28, "ink": 0.75,
+      "rays_count": 18, "rays_inner": 0.5, "rays_uneven": 0.28, "rays_width": 0.045, "rays_taper": 1, "rays_gaps": 0.18, "rays_jitter": 0.6, "rays_curve": 0,
       "star_size": 18, "star_spikes": 9, "star_r": 0.97, "star_g": 0.94, "star_b": 0.86
     }
   },

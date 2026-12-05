@@ -1,6 +1,6 @@
 // The comic effects gallery (?fx, #69): a moment of the game replayed on a loop (src/stage.js) with sliders for the
-// comic hit effects and the hit-stop (comic.numbers in content/game.json, sent with jr_set_comic). A hit gets at
-// most one effect, by its damage: none, a ring of ink rays, or a small paper star (core/src/comic.rs). Run the scene
+// comic hit effects and the hit-stop (comic.numbers in content/game.json, sent with jr_set_comic). Every hit gets
+// one effect, by its damage: a ring of ink rays, or a small paper star (core/src/comic.rs). Run the scene
 // at ½× or ¼×, or pause it and step a frame at a time, to see each drawing. Tuned values are kept in this browser
 // with the ?debug values (key "comic"), so ?debug plays with them; "Copy values" gives the "comic" block for
 // content/game.json.
@@ -11,65 +11,138 @@ import { createStage, SCENES } from "./stage.js";
 const GROUPS = [
 	[
 		"Which hit gets what",
-		"One effect at most, by damage only, whether or not the hit kills.",
+		"Every hit gets one effect, by damage only, whether or not it kills: ink rays, or from the star damage the paper star instead.",
 	],
 	["Ink rays", "A ring of thin ink rays round the point of contact."],
+	[
+		"Ray shape",
+		"Lengths and widths are shares of the ring's radius. Start from a shape, then fine-tune.",
+	],
 	["Paper star", "A small star cut from plain paper, instead of the rays."],
-	["Light hits", "No drawing, only the freeze on contact."],
+	[
+		"Hit stop",
+		"The freeze on contact, in 60 Hz frames. It changes the run, unlike the drawings.",
+	],
 	["Kills", "A kill keeps the effect its damage gives, a little bigger."],
 	["Every drawing", "Each effect is a few drawings, each held a few frames."],
 ];
 /** Slider ranges per number: [min, max, step, section, help]. */
 const RANGES = {
-	heavy_damage: [1, 120, 1, 0, "From this damage, a hit gets the ink rays"],
 	star_damage: [
 		1,
 		999,
 		1,
 		0,
-		"From this damage, a hit gets the paper star instead (999: never)",
+		"From this damage, a hit gets the paper star instead of rays (999: never)",
 	],
 	rays_size: [6, 120, 1, 1, "Radius of the ring of rays"],
 	ink: [0, 1, 0.05, 1, "How strong the rays' ink is"],
-	heavy_drawings: [1, 8, 1, 1, "Drawings the rays show"],
-	heavy_stop: [0, 12, 1, 1, "Hit stop, in 60 Hz frames (changes the run)"],
-	star_size: [6, 120, 1, 2, "Radius of the star"],
-	star_spikes: [5, 24, 1, 2, "Spikes on the star"],
-	star_drawings: [1, 8, 1, 2, "Drawings the star shows"],
-	star_stop: [0, 16, 1, 2, "Hit stop, in 60 Hz frames (changes the run)"],
-	light_stop: [0, 12, 1, 3, "Hit stop, in 60 Hz frames (changes the run)"],
-	kill_size: [1, 2, 0.05, 4, "How much bigger a kill's effect is"],
-	kill_stop: [
+	rays_drawings: [1, 8, 1, 1, "Drawings the rays show"],
+	rays_count: [3, 48, 1, 2, "How many rays round the ring"],
+	rays_inner: [0, 0.95, 0.01, 2, "Where the rays start, out from the middle"],
+	rays_uneven: [
 		0,
-		16,
-		1,
-		4,
-		"A kill freezes at least this many frames (changes the run)",
+		0.9,
+		0.01,
+		2,
+		"How much shorter a ray can be at random (0: all reach the ring)",
 	],
+	rays_width: [0.005, 0.25, 0.005, 2, "How wide a ray is at its root"],
+	rays_taper: [
+		0,
+		1,
+		0.05,
+		2,
+		"1: each ray narrows to a point; 0: the same width all along",
+	],
+	rays_gaps: [0, 0.9, 0.01, 2, "Share of rays left out at random"],
+	rays_jitter: [
+		0,
+		1,
+		0.05,
+		2,
+		"How far each ray's angle strays, as a share of the spacing",
+	],
+	rays_curve: [
+		-3,
+		3,
+		0.05,
+		2,
+		"Bends the rays round as they go out, in radians (0: straight)",
+	],
+	star_size: [6, 120, 1, 3, "Radius of the star"],
+	star_spikes: [5, 24, 1, 3, "Spikes on the star"],
+	star_drawings: [1, 8, 1, 3, "Drawings the star shows"],
+	light_stop: [0, 12, 1, 4, "Hit stop of a ray hit under the heavy damage"],
+	heavy_damage: [1, 120, 1, 4, "From this damage, a ray hit freezes longer"],
+	heavy_stop: [0, 12, 1, 4, "Hit stop of a ray hit from the heavy damage"],
+	star_stop: [0, 16, 1, 4, "Hit stop of a paper-star hit"],
+	kill_stop: [0, 16, 1, 4, "A kill freezes at least this many frames"],
+	kill_size: [1, 2, 0.05, 5, "How much bigger a kill's effect is"],
 	hold: [
 		1,
 		8,
 		1,
-		5,
+		6,
 		"60 Hz frames each drawing is held: 4 is about 15 drawings a second",
 	],
-	jitter: [0, 2, 0.05, 5, "How far each drawing turns at random, in radians"],
+	jitter: [0, 2, 0.05, 6, "How far each drawing turns at random, in radians"],
 	shrink: [
 		0,
 		0.4,
 		0.01,
-		5,
+		6,
 		"How much smaller each drawing is than the one before",
 	],
 	lift: [
 		0,
 		1.5,
 		0.05,
-		5,
+		6,
 		"How high up the body the hit lands, in body heights",
 	],
 };
 const SPEEDS = [1, 0.5, 0.25];
+/** Ray shapes to start from: each sets only the rays_* shape numbers. */
+const RAY_SHAPES = {
+	Spiky: {},
+	Needles: {
+		rays_count: 28,
+		rays_inner: 0.55,
+		rays_uneven: 0.15,
+		rays_width: 0.025,
+		rays_gaps: 0.1,
+	},
+	Blades: {
+		rays_count: 8,
+		rays_inner: 0.45,
+		rays_uneven: 0.2,
+		rays_width: 0.1,
+		rays_gaps: 0,
+		rays_jitter: 0.3,
+	},
+	Lines: {
+		rays_count: 16,
+		rays_inner: 0.6,
+		rays_uneven: 0,
+		rays_width: 0.02,
+		rays_taper: 0,
+		rays_gaps: 0,
+		rays_jitter: 0,
+	},
+	Swirl: { rays_count: 14, rays_curve: 0.8, rays_width: 0.05 },
+	Broken: { rays_gaps: 0.45, rays_uneven: 0.5, rays_jitter: 1 },
+};
+const RAY_KEYS = [
+	"rays_count",
+	"rays_inner",
+	"rays_uneven",
+	"rays_width",
+	"rays_taper",
+	"rays_gaps",
+	"rays_jitter",
+	"rays_curve",
+];
 /**
  * Whole looks to compare on the same hit, each a set of numbers over the defaults in content/game.json. Picking one
  * replaces every tuned number.
@@ -77,17 +150,12 @@ const SPEEDS = [1, 0.5, 0.25];
 export const PRESETS = {
 	default: {
 		label: "Ink rays + paper star",
-		tip: "The defaults: ink rays from 16 damage, the paper star from 34",
+		tip: "The defaults: ink rays on every hit, the paper star instead from 34 damage",
 	},
 	ink_rays: {
 		label: "Ink rays only",
 		tip: "Never the paper star",
 		numbers: { star_damage: 999 },
-	},
-	paper_star: {
-		label: "Paper star only",
-		tip: "Never the rays: the paper star from 34 damage",
-		numbers: { heavy_damage: 999 },
 	},
 	whisper: {
 		label: "Whisper",
@@ -99,11 +167,6 @@ export const PRESETS = {
 			hold: 3,
 			star_drawings: 2,
 		},
-	},
-	hit_stop: {
-		label: "Hit stop only",
-		tip: "No drawings at all, only the freeze on contact: the baseline to compare with",
-		numbers: { heavy_damage: 999, star_damage: 999 },
 	},
 };
 const STEP = 1 / 60;
@@ -129,18 +192,19 @@ const fromHex = (h) =>
 	[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const round = (v) => Math.round(v * 1000) / 1000;
 
-/** Apply tuned comic values (from this browser's ?debug store) to the core. */
-export function applyComic(core, tuned) {
+/** Apply tuned comic values (from this browser's ?debug store) to the core, and the rays' shape to the renderer. */
+export function applyComic(core, renderer, tuned) {
 	const numbers = { ...COMIC.numbers, ...(tuned?.numbers ?? {}) };
 	COMIC_KEYS.forEach((k, i) => {
 		core.jr_set_comic(i, numbers[k]);
 	});
+	renderer?.setRays(numbers);
 	return numbers;
 }
 
-/** Set up the page. `game` gives the core and the canvas. Returns the frame tick. */
+/** Set up the page. `game` gives the core, the canvas and the renderer. Returns the frame tick. */
 export function addFxGallery(store, game) {
-	const { core, canvas } = game;
+	const { core, canvas, renderer } = game;
 	const saved = store.load().comic ?? {};
 	const tuned = { numbers: { ...COMIC.numbers, ...(saved.numbers ?? {}) } };
 	const view = {
@@ -165,7 +229,7 @@ export function addFxGallery(store, game) {
 		store.save(all);
 	}
 	const changed = () => {
-		applyComic(core, tuned);
+		applyComic(core, renderer, tuned);
 		save();
 	};
 
@@ -235,31 +299,44 @@ export function addFxGallery(store, game) {
 	/** Each skill's base damage and the effect it gets now, so the thresholds can be read against the game. */
 	function ladder() {
 		const n = tuned.numbers;
-		const effect = (d) =>
+		const effect = (d) => (d >= n.star_damage ? "paper star" : "ink rays");
+		const stop = (d) =>
 			d >= n.star_damage
-				? "paper star"
+				? n.star_stop
 				: d >= n.heavy_damage
-					? "ink rays"
-					: "nothing";
+					? n.heavy_stop
+					: n.light_stop;
 		const rows = [...SKILLS]
 			.sort((a, b) => a.damage - b.damage)
 			.map(
 				(sk) =>
-					`<tr><td>${sk.name}</td><td>${sk.damage}</td><td>${effect(sk.damage)}</td></tr>`,
+					`<tr><td>${sk.name}</td><td>${sk.damage}</td><td>${effect(sk.damage)}</td><td>${stop(sk.damage)}</td></tr>`,
 			)
 			.join("");
-		return `<table class="ladder"><tr><th>skill</th><th>damage</th><th>gets</th></tr>${rows}</table>
-		<p class="about">Base damage; cards and elements add to it.</p>`;
+		return `<table class="ladder"><tr><th>skill</th><th>damage</th><th>gets</th><th>hit stop</th></tr>${rows}</table>
+		<p class="about">Base damage; cards and elements add to it. A kill freezes at least the kill stop.</p>`;
+	}
+
+	/** Buttons that set the ray shape numbers to a starting shape. */
+	function shapeButtons() {
+		return `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">${Object.keys(
+			RAY_SHAPES,
+		)
+			.map(
+				(name) =>
+					`<button type="button" data-shape="${name}" title="Set the ray shape to ${name}">${name}</button>`,
+			)
+			.join("")}</div>`;
 	}
 
 	function buildSide() {
 		const groups = GROUPS.map(() => []);
 		for (const k of COMIC_KEYS)
 			if (RANGES[k]) groups[RANGES[k][3]].push(row(k));
-		groups[2].push(colorRow());
+		groups[3].push(colorRow());
 		side.innerHTML = `${GROUPS.map(
 			([g, about], i) =>
-				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${groups[i].join("")}</section>`,
+				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${i === 2 ? shapeButtons() : ""}${groups[i].join("")}</section>`,
 		).join("")}
 		<section><h3>Keep</h3>
 		<div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -306,6 +383,14 @@ export function addFxGallery(store, game) {
 			changed();
 			buildSide();
 		};
+		for (const b of side.querySelectorAll("[data-shape]"))
+			b.onclick = () => {
+				const shape = RAY_SHAPES[b.dataset.shape];
+				for (const k of RAY_KEYS)
+					tuned.numbers[k] = shape[k] ?? COMIC.numbers[k];
+				changed();
+				buildSide();
+			};
 		side.querySelector("#fxCopy").onclick = copy;
 		side.querySelector("#fxResetAll").onclick = () => {
 			tuned.numbers = { ...COMIC.numbers };
@@ -396,7 +481,7 @@ export function addFxGallery(store, game) {
 		c.height = `${r.height}px`;
 	}
 
-	applyComic(core, tuned);
+	applyComic(core, renderer, tuned);
 	buildSide();
 	buildBar();
 
@@ -410,7 +495,7 @@ export function addFxGallery(store, game) {
 		placeCanvas();
 		if (!view.paused) stage.step(dt * view.speed);
 		const s = stage.time.toFixed(2);
-		note.textContent = `${view.note || "Ink rays from the heavy damage, the paper star from the star damage, never both; see the table on the left."} · scene ${s} s`;
+		note.textContent = `${view.note || "Ink rays on every hit, the paper star instead from the star damage, never both; see the table on the left."} · scene ${s} s`;
 		return true;
 	};
 }
