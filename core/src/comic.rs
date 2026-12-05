@@ -1,18 +1,20 @@
 //! Comic hit effects (#69): ink and cut-paper drawings laid over the scene when a hit lands, after the hand-drawn
-//! effects of comic books and the Spider-Verse films, restyled as paper and ink.
+//! effects of comic books and the Spider-Verse films, restyled as paper and ink. What a hit gets depends only on
+//! its damage, whether or not it kills:
 //!
-//! - A light hit leaves contact marks (emanata): a few short curved ink ticks and a small crack where it landed.
-//! - A heavy hit (`heavy_damage` or more) throws an impact burst: a star cut from coloured paper with a
-//!   zigzag inked inside it, over a ring of sharp ink rays. A kill throws a bigger one.
-//! - Kills, and now and then heavy hits, add an SFX word on a jagged paper burst. The core draws the paper and
-//!   says where it is (`Game::words`); the host letters the word over it (`src/comic.js`), from `src/i18n.js`.
+//! - Under `heavy_damage`: contact marks (emanata), a few short curved ink ticks and a small crack where it landed.
+//! - From `heavy_damage`: a ring of thin ink rays round the point of contact.
+//! - From `star_damage`: a small star cut from plain paper (optionally with a zigzag inked inside, and rays).
+//! - A kill draws its effect `kill_size` times bigger and freezes at least `kill_stop` frames.
+//! - Now and then an SFX word on a jagged paper burst (`word_star`, `word_kill`, `word_heavy`). The core draws the
+//!   paper and says where it is (`Game::words`); the host letters the word over it (`src/comic.js`), from
+//!   `src/i18n.js`.
 //! - Melee swings leave a dry-brush smear behind the cut, and lunges and charges a few speed lines along their path.
 //!
 //! Every effect is a short run of drawings, each held for `hold` 60 Hz frames (4 is about 15 drawings a second;
-//! film on twos would be 5), not a smooth fade: each
-//! drawing gets its own variant, a new turn and a slightly smaller size, so repeats never look the same. Effects age
-//! by simulation step, and keep aging through hit-stop, so the frozen frame still pops. The hit-stop itself comes
-//! in steps by tier: `light_stop`, `heavy_stop` and `kill_stop` frames.
+//! film on twos would be 5), not a smooth fade: each drawing is a new variant of its shape, and can also turn
+//! (`jitter`) and shrink (`shrink`), so repeats never look the same. Effects age by simulation step, and keep aging
+//! through hit-stop, so the frozen frame still shows them. The hit-stop itself comes in steps by tier.
 //!
 //! Looks only: every random number comes from `fx_rng`, never the run's `rng`, so effects never change the run
 //! (the hit-stop does, as it always has). The numbers are `comic.numbers` in `content/game.json`, tuned in `?fx`.
@@ -24,26 +26,31 @@ use core::f32::consts::TAU;
 /// Most comic effects alive at once; more are dropped.
 pub const MAX_COMICS: usize = 64;
 /// Floats per word in the words buffer the host reads: x, y (world units, the middle of the word's paper), half
-/// width, half height, rotation (radians), which word (0..1, scaled by the host to its word list), tier (1 heavy,
-/// 2 kill), and the drawing's index.
+/// width, half height, rotation (radians), which word (0..1, scaled by the host to its word list), its list (1 the
+/// hit words, 2 the kill words), and the drawing's index.
 pub const WORD_FLOATS: usize = 8;
 /// The ink of the marks, rays and speed lines; `ink` sets how strong.
 const INK: [f32; 4] = [0.17, 0.15, 0.13, 1.0];
 
-/// How hard a hit was, which picks its effects and its hit-stop.
+/// How hard a hit was, by its damage, which picks its effect and its hit-stop.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tier {
+    /// Ink ticks.
     Light,
+    /// Ink rays.
     Heavy,
-    Kill,
+    /// A paper star.
+    Star,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ComicKind {
     /// Contact marks: `size` is the ticks' length, `rot` points from the hit back towards the attacker.
     Marks,
-    /// An impact burst: `size` is the paper star's radius.
-    Burst,
+    /// A ring of ink rays: `size` is its radius.
+    Rays,
+    /// A paper star: `size` is its radius.
+    Star,
     /// An SFX word's paper: `size` is its half width.
     Word,
     /// Speed lines along `rot`: `size` is their half length, `width` how far apart they spread.
@@ -67,9 +74,9 @@ pub struct Comic {
     pub drawings: u32,
     pub seed: f32,
     pub color: [f32; 4],
-    /// A word: which one (0..1), and the hit's tier.
+    /// A word: which one (0..1), and whether the hit killed (its word comes from the kill list).
     pub pick: f32,
-    pub tier: Tier,
+    pub kill: bool,
 }
 
 impl Comic {
@@ -87,7 +94,7 @@ impl Comic {
             seed,
             color: INK,
             pick: 0.0,
-            tier: Tier::Light,
+            kill: false,
         }
     }
 }
@@ -101,6 +108,19 @@ fn vary(seed: f32, k: u32, salt: f32) -> f32 {
 
 fn frames(n: f32) -> u32 {
     n.round().max(1.0) as u32
+}
+
+impl ComicTune {
+    /// The tier a hit of `dmg` damage gets.
+    pub fn tier(&self, dmg: f32) -> Tier {
+        if dmg >= self.star_damage {
+            Tier::Star
+        } else if dmg >= self.heavy_damage {
+            Tier::Heavy
+        } else {
+            Tier::Light
+        }
+    }
 }
 
 impl Game {
@@ -120,9 +140,9 @@ impl Game {
         self.comics.retain(|c| c.age < hold * c.drawings);
     }
 
-    /// The comic side of an enemy taking a hit: picks the tier, throws its effects and returns its hit-stop in
-    /// seconds. `(x, y)` is the enemy's ground point, `r` its body radius, `(hx, hy)` the way the hit pushes it
-    /// (zero when it comes from nowhere in particular).
+    /// The comic side of an enemy taking a hit: picks the tier by damage, throws its effects and returns its
+    /// hit-stop in seconds. `(x, y)` is the enemy's ground point, `r` its body radius, `(hx, hy)` the way the hit
+    /// pushes it (zero when it comes from nowhere in particular).
     pub(crate) fn comic_hit(
         &mut self,
         x: f32,
@@ -133,75 +153,78 @@ impl Game {
         kill: bool,
     ) -> f32 {
         let t = self.comic_tune;
-        let tier = if kill {
-            Tier::Kill
-        } else if dmg >= t.heavy_damage {
-            Tier::Heavy
-        } else {
-            Tier::Light
-        };
+        let mut tier = t.tier(dmg);
+        // With no rays, a heavy hit leaves bigger ticks instead.
+        let rays = t.rays_size >= 1.0;
         // The point of contact: the side facing the attacker, partway up the body.
         let (cx, cy) = (x - hx * r * 0.8, y - hy * r * 0.4);
         let z = r * 2.0 * t.lift;
-        // Bigger enemies get bigger bursts, up to 1.6 times the size.
-        let big = (r / 16.0).sqrt().clamp(1.0, 1.6);
+        // Bigger enemies get bigger effects, up to 1.6 times the size; a kill's is `kill_size` times bigger.
+        let big = (r / 16.0).sqrt().clamp(1.0, 1.6) * if kill { t.kill_size } else { 1.0 };
         let back = if hx.abs() + hy.abs() > 1e-3 {
             (-hy).atan2(-hx)
         } else {
             self.fx_rng.f() * TAU
         };
         let seed = self.fx_rng.f();
+        if tier == Tier::Heavy && !rays {
+            tier = Tier::Light;
+        }
         match tier {
             Tier::Light => {
-                let mut m = Comic::new(
-                    ComicKind::Marks,
-                    cx,
-                    cy,
-                    z,
-                    t.marks_size * big.sqrt(),
-                    frames(t.light_drawings),
-                    seed,
-                );
-                m.rot = back;
-                self.add_comic(m);
-            }
-            // With neither the star nor the rays, a heavy hit leaves bigger contact marks instead.
-            Tier::Heavy | Tier::Kill if t.star <= 0.0 && t.rays_size < 1.0 => {
-                let n = if tier == Tier::Kill {
-                    t.kill_drawings
+                let heavy = dmg >= t.heavy_damage;
+                let (size, n) = if heavy {
+                    (t.marks_size * 1.4, t.heavy_drawings)
                 } else {
-                    t.heavy_drawings
+                    (t.marks_size, t.light_drawings)
                 };
                 let mut m = Comic::new(
                     ComicKind::Marks,
                     cx,
                     cy,
                     z,
-                    t.marks_size * 1.4 * big.sqrt(),
+                    size * big.sqrt(),
                     frames(n),
                     seed,
                 );
                 m.rot = back;
                 self.add_comic(m);
             }
-            Tier::Heavy | Tier::Kill => {
-                let (size, n) = if tier == Tier::Kill {
-                    (t.burst_size * 1.2, t.kill_drawings)
-                } else {
-                    (t.burst_size, t.heavy_drawings)
-                };
-                let mut b = Comic::new(ComicKind::Burst, cx, cy, z, size * big, frames(n), seed);
+            Tier::Heavy => {
+                let b = Comic::new(
+                    ComicKind::Rays,
+                    cx,
+                    cy,
+                    z,
+                    t.rays_size * big,
+                    frames(t.heavy_drawings),
+                    seed,
+                );
+                let rot = self.fx_rng.f() * TAU;
+                self.add_comic(Comic { rot, ..b });
+            }
+            Tier::Star => {
+                let mut b = Comic::new(
+                    ComicKind::Star,
+                    cx,
+                    cy,
+                    z,
+                    t.star_size * big,
+                    frames(t.star_drawings),
+                    seed,
+                );
                 b.rot = self.fx_rng.f() * TAU;
-                b.color = [t.burst_r, t.burst_g, t.burst_b, 1.0];
+                b.color = [t.star_r, t.star_g, t.star_b, 1.0];
                 self.add_comic(b);
             }
         }
-        // An SFX word, now and then, never two too close together.
+        // An SFX word, now and then, never two too close together. A hit can roll for each chance it has.
         let chance = match tier {
-            Tier::Kill => t.word_kill,
+            Tier::Star => t.word_star,
             Tier::Heavy => t.word_heavy,
             Tier::Light => 0.0,
-        };
+        }
+        .max(if kill { t.word_kill } else { 0.0 });
         let roll = self.fx_rng.f();
         if chance > 0.0 && roll < chance && self.word_wait <= 0.0 {
             self.word_wait = t.word_gap;
@@ -220,14 +243,15 @@ impl Game {
             w.width = t.word_h;
             w.color = [t.word_r, t.word_g, t.word_b, 1.0];
             w.pick = self.fx_rng.f();
-            w.tier = tier;
+            w.kill = kill;
             self.add_comic(w);
         }
         let stop = match tier {
             Tier::Light => t.light_stop,
             Tier::Heavy => t.heavy_stop,
-            Tier::Kill => t.kill_stop,
-        };
+            Tier::Star => t.star_stop,
+        }
+        .max(if kill { t.kill_stop } else { 0.0 });
         // Half a step short of the whole frames, so rounding never freezes one frame more.
         (stop.max(0.0) - 0.5).max(0.0) * STEP
     }
@@ -332,29 +356,30 @@ impl Game {
                         self.put(x, y, cr, cr, turn * 3.0, P_CRACK, 0.0, dseed, ink);
                     }
                 }
-                ComicKind::Burst => {
+                ComicKind::Rays => {
                     let r = c.size * scale;
-                    let rays = r * t.rays_size;
-                    // Spike count and how the zigzag sits come from the seed; the count rides in the ray seed.
-                    let spikes = t.burst_spikes.round().clamp(5.0, 24.0);
-                    if t.rays_size >= 1.0 {
-                        self.put(x, y, rays, rays, c.rot + turn, P_RAYS, 0.0, dseed, ink);
+                    self.put(x, y, r, r, c.rot + turn, P_RAYS, 0.0, dseed, ink);
+                }
+                ComicKind::Star => {
+                    let r = c.size * scale;
+                    if t.star_rays > 0.0 {
+                        let rr = r * t.star_rays.max(1.0);
+                        self.put(x, y, rr, rr, c.rot + turn, P_RAYS, 0.0, dseed, ink);
                     }
-                    if t.star > 0.0 {
-                        // A negative seed draws the star with no zigzag inked inside.
-                        let zig = if t.zigzag > 0.0 { 1.0 } else { -1.0 };
-                        self.put(
-                            x,
-                            y,
-                            r,
-                            r,
-                            c.rot + turn * 1.5,
-                            P_BURST,
-                            0.0,
-                            zig * (spikes + dseed * 0.99),
-                            c.color,
-                        );
-                    }
+                    // Spike count and variant ride in the seed; a negative seed draws no zigzag inside.
+                    let spikes = t.star_spikes.round().clamp(5.0, 24.0);
+                    let zig = if t.zigzag > 0.0 { 1.0 } else { -1.0 };
+                    self.put(
+                        x,
+                        y,
+                        r,
+                        r,
+                        c.rot + turn * 1.5,
+                        P_BURST,
+                        0.0,
+                        zig * (spikes + dseed * 0.99),
+                        c.color,
+                    );
                 }
                 ComicKind::Word => {
                     // The word swells in over its first drawing, then holds with small turns.
@@ -363,8 +388,8 @@ impl Game {
                     let rot = c.rot + turn * 0.4;
                     self.put(x, y, hw, hh, rot, P_SFX, 0.0, dseed, c.color);
                     if self.words.len() < MAX_COMICS {
-                        let tier = if c.tier == Tier::Kill { 2.0 } else { 1.0 };
-                        self.words.push([x, y, hw, hh, rot, c.pick, tier, k as f32]);
+                        let list = if c.kill { 2.0 } else { 1.0 };
+                        self.words.push([x, y, hw, hh, rot, c.pick, list, k as f32]);
                     }
                 }
                 ComicKind::Speed => {
@@ -387,7 +412,6 @@ impl Game {
                 ComicKind::Smear => {
                     let r = c.size * (1.0 + 0.08 * k as f32);
                     let rot = c.rot + c.width * 0.35 * k as f32;
-                    // A smear sweeping the other way is the same crescent mirrored.
                     // A smear sweeping the other way is the same crescent mirrored: the shader reads a seed of 1 or
                     // more as mirrored.
                     let flip = if c.width < 0.0 { 1.0 } else { 0.0 };
@@ -414,27 +438,48 @@ mod tests {
         g.inst.iter().map(|i| i.part % PART_SLOTS).collect()
     }
 
-    #[test]
-    fn a_light_hit_leaves_marks_a_heavy_one_a_burst_and_a_kill_stops_longest() {
-        let mut g = game();
+    fn quiet(g: &mut Game) {
+        g.comic_tune.word_star = 0.0;
         g.comic_tune.word_heavy = 0.0;
         g.comic_tune.word_kill = 0.0;
-        let light = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 5.0, false);
-        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Marks);
-        let heavy = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 40.0, false);
-        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Burst);
-        let kill = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 5.0, true);
-        assert_eq!(g.comics.last().unwrap().kind, ComicKind::Burst);
-        assert!(light < heavy && heavy < kill, "{light} {heavy} {kill}");
+    }
+
+    #[test]
+    fn damage_alone_picks_ticks_rays_or_a_paper_star_and_a_kill_stops_longest() {
+        let mut g = game();
+        quiet(&mut g);
+        let (heavy, star) = (g.comic_tune.heavy_damage, g.comic_tune.star_damage);
+        let kinds = |g: &mut Game, dmg: f32, kill: bool| {
+            let stop = g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), dmg, kill);
+            (g.comics.last().unwrap().kind, stop)
+        };
+        let (light, light_stop) = kinds(&mut g, heavy - 1.0, false);
+        assert_eq!(light, ComicKind::Marks);
+        let (rays, heavy_stop) = kinds(&mut g, heavy, false);
+        assert_eq!(rays, ComicKind::Rays);
+        let (paper, star_stop) = kinds(&mut g, star, false);
+        assert_eq!(paper, ComicKind::Star);
+        assert!(light_stop < heavy_stop && heavy_stop < star_stop);
+        // A kill keeps the effect its damage gives, bigger, and freezes at least `kill_stop`.
+        let size = g.comics.last().unwrap().size;
+        let (killed, kill_stop) = kinds(&mut g, star, true);
+        assert_eq!(killed, ComicKind::Star);
+        assert!(g.comics.last().unwrap().size > size);
+        assert!(kill_stop >= star_stop);
+        assert_eq!(kinds(&mut g, 1.0, true).0, ComicKind::Marks);
+        // With no rays, heavy hits leave bigger ticks.
+        g.comic_tune.rays_size = 0.0;
+        assert_eq!(kinds(&mut g, heavy, false).0, ComicKind::Marks);
     }
 
     #[test]
     fn effects_change_drawing_every_hold_frames_and_then_go() {
         let mut g = game();
-        g.comic_tune.word_heavy = 0.0;
-        g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 40.0, false);
+        quiet(&mut g);
+        let star = g.comic_tune.star_damage;
+        g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), star, false);
         let hold = g.comic_tune.hold as u32;
-        let drawings = g.comic_tune.heavy_drawings as u32;
+        let drawings = g.comic_tune.star_drawings as u32;
         // update(0) draws without stepping.
         let burst = |g: &mut Game| {
             g.update(0.0);
@@ -460,6 +505,7 @@ mod tests {
     #[test]
     fn a_kill_can_add_a_word_but_not_two_at_once() {
         let mut g = game();
+        quiet(&mut g);
         g.comic_tune.word_kill = 1.0;
         g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 30.0, true);
         g.comic_hit(0.0, 0.0, 16.0, (1.0, 0.0), 30.0, true);
@@ -497,7 +543,9 @@ mod tests {
             g.enter_room(0);
             g.comic_tune.word_kill = words;
             g.comic_tune.word_heavy = words;
-            g.comic_tune.burst_size = size;
+            g.comic_tune.word_star = words;
+            g.comic_tune.star_size = size;
+            g.comic_tune.rays_size = size;
             g.comic_tune.marks_count = size / 10.0;
             let mut bot = crate::bot::Bot::default();
             for _ in 0..(60 * 60) {

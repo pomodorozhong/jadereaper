@@ -68,7 +68,7 @@ export const SCENES = {
 	},
 	// Scenes for the comic hit effects in ?fx (#69); they show no sound of their own.
 	cleave: {
-		label: "Cleave hits a brute (heavy hit: impact burst)",
+		label: "Cleave hits a brute (42 damage: paper star)",
 		sounds: [],
 		length: 1.6,
 		setup(core) {
@@ -78,7 +78,7 @@ export const SCENES = {
 		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
 	},
 	cleave_kill: {
-		label: "Cleave kills a blot (kill: big burst and a word)",
+		label: "Cleave kills a blot (a kill: a bigger paper star)",
 		sounds: [],
 		length: 1.6,
 		setup(core) {
@@ -88,7 +88,7 @@ export const SCENES = {
 		input: [press(0.35, BUTTON.SKILL1, 80, 0)],
 	},
 	lunge_through: {
-		label: "Lunge through two blots (speed lines)",
+		label: "Lunge through two blots (18 damage: ink rays; speed lines)",
 		sounds: [],
 		length: 1.6,
 		setup(core) {

@@ -51,14 +51,15 @@
 
   "comic": {
     "numbers": {
-      "hold": 4, "light_drawings": 2, "heavy_drawings": 2, "kill_drawings": 3,
-      "light_stop": 2, "heavy_stop": 4, "kill_stop": 6, "heavy_damage": 16,
-      "jitter": 0, "shrink": 0, "lift": 0.35,
-      "burst_size": 26, "burst_spikes": 11, "rays_size": 1.45, "burst_r": 0.97, "burst_g": 0.94, "burst_b": 0.86,
-      "marks_size": 20, "marks_count": 3, "crack": 1, "star": 1, "zigzag": 1, "ink": 0.92,
-      "speed_lines": 1, "speed_count": 7, "speed_len": 1, "smear": 1, "smear_drawings": 2,
-      "word_kill": 0.35, "word_heavy": 0.1, "word_gap": 0.4, "word_drawings": 6,
-      "word_w": 30, "word_h": 25, "word_lift": 36, "word_r": 0.95, "word_g": 0.92, "word_b": 0.84
+      "hold": 4, "light_drawings": 2, "heavy_drawings": 2, "star_drawings": 3,
+      "light_stop": 2, "heavy_stop": 4, "star_stop": 5, "kill_stop": 6,
+      "heavy_damage": 16, "star_damage": 34, "kill_size": 1.2,
+      "jitter": 0, "shrink": 0, "lift": 0.35, "ink": 0.75,
+      "marks_size": 20, "marks_count": 3, "crack": 1,
+      "rays_size": 28,
+      "star_size": 18, "star_spikes": 9, "zigzag": 0, "star_rays": 0, "star_r": 0.97, "star_g": 0.94, "star_b": 0.86,
+      "speed_lines": 1, "speed_count": 4, "speed_len": 0.7, "smear": 1, "smear_drawings": 2,
+      "word_star": 0.5, "word_kill": 0, "word_heavy": 0, "word_gap": 0.4, "word_drawings": 6, "word_w": 30, "word_h": 25, "word_lift": 36, "word_r": 0.95, "word_g": 0.92, "word_b": 0.84
     },
     "text": { "font": "Bakudai", "fill": "#2b2622", "stroke": "#fffdf6", "stroke_width": 3, "size": 0.62, "tilt": 0, "wobble": 0 }
   },

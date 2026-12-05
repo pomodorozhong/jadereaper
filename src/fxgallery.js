@@ -4,85 +4,136 @@
 // ½× or ¼×, or pause it and step a frame at a time, to see each drawing held on twos. Tuned values are kept in
 // this browser with the ?debug values (key "comic"), so ?debug plays with them; "Copy values" gives the "comic"
 // block for content/game.json and the word lines for src/i18n.js.
-import { COMIC, COMIC_KEYS } from "./content.js";
+import { COMIC, COMIC_KEYS, SKILLS } from "./content.js";
 import { getLang, LANGS, setLang, t } from "./i18n.js";
 import { createStage, SCENES } from "./stage.js";
 import { splitWords } from "./comic.js";
 
-/** Slider ranges per number: [min, max, step, group]. Colours (the _r, _g, _b keys) get a colour picker instead. */
+/**
+ * The sections of the settings, in order, each with a line saying what it is for. Every number is in one; a
+ * colour (its _r, _g and _b numbers) gets a colour picker in the section COLORS names.
+ */
+const GROUPS = [
+	["Which hit gets what", "By damage only, whether or not the hit kills."],
+	[
+		"Light hits: ink ticks",
+		"A few short curved ink strokes, and a small crack.",
+	],
+	[
+		"Heavy hits: ink rays",
+		"A ring of thin ink rays round the point of contact.",
+	],
+	["Big hits: paper star", "A small star cut from plain paper."],
+	["Kills", "A kill keeps the effect its damage gives, a little bigger."],
+	["SFX words", "A word lettered on a jagged paper burst, now and then."],
+	[
+		"Swings",
+		"A faint dry-brush smear on swings; speed lines on lunges and charges.",
+	],
+	["Every drawing", "Each effect is a few drawings, each held a few frames."],
+];
+/** Slider ranges per number: [min, max, step, section, help]. */
 const RANGES = {
-	hold: [1, 6, 1, "Timing"],
-	light_drawings: [1, 8, 1, "Timing"],
-	heavy_drawings: [1, 8, 1, "Timing"],
-	kill_drawings: [1, 8, 1, "Timing"],
-	light_stop: [0, 12, 1, "Hit stop (frames)"],
-	heavy_stop: [0, 12, 1, "Hit stop (frames)"],
-	kill_stop: [0, 16, 1, "Hit stop (frames)"],
-	heavy_damage: [1, 60, 1, "Hit stop (frames)"],
-	jitter: [0, 2, 0.05, "Each drawing"],
-	shrink: [0, 0.4, 0.01, "Each drawing"],
-	lift: [0, 1.5, 0.05, "Each drawing"],
-	burst_size: [10, 120, 1, "Impact burst"],
-	burst_spikes: [5, 24, 1, "Impact burst"],
-	rays_size: [0, 3, 0.05, "Impact burst"],
-	marks_size: [6, 60, 1, "Contact marks"],
-	marks_count: [0, 8, 1, "Contact marks"],
-	crack: [0, 1, 1, "Contact marks"],
-	star: [0, 1, 1, "Impact burst"],
-	zigzag: [0, 1, 1, "Impact burst"],
-	ink: [0, 1, 0.05, "Each drawing"],
-	speed_lines: [0, 1, 1, "Swings"],
-	speed_count: [1, 16, 1, "Swings"],
-	speed_len: [0.2, 2, 0.05, "Swings"],
-	smear: [0, 1, 1, "Swings"],
-	smear_drawings: [1, 8, 1, "Swings"],
-	word_kill: [0, 1, 0.05, "SFX words"],
-	word_heavy: [0, 1, 0.05, "SFX words"],
-	word_gap: [0, 2, 0.05, "SFX words"],
-	word_drawings: [1, 30, 1, "SFX words"],
-	word_w: [20, 160, 1, "SFX words"],
-	word_h: [12, 100, 1, "SFX words"],
-	word_lift: [0, 120, 1, "SFX words"],
-};
-/** What each number does, for its tooltip. */
-const HELP = {
-	hold: "60 Hz frames each drawing is held: 4 is about 15 drawings a second",
-	light_drawings: "Drawings a light hit's marks show",
-	heavy_drawings: "Drawings a heavy hit's burst shows",
-	kill_drawings: "Drawings a kill's burst shows",
-	light_stop: "Hit stop of a light hit, in 60 Hz frames (changes the run)",
-	heavy_stop: "Hit stop of a heavy hit (changes the run)",
-	kill_stop: "Hit stop of a kill (changes the run)",
-	heavy_damage: "A hit doing this much damage or more is heavy",
-	jitter: "How far each drawing turns at random, in radians",
-	shrink: "How much smaller each drawing is than the one before",
-	lift: "How high up the body the hit lands, in body heights",
-	burst_size: "Radius of the paper star",
-	burst_spikes: "Spikes on the paper star",
-	rays_size:
-		"Reach of the ink rays, as a multiple of the star (under 1: no rays)",
-	marks_size: "Length of the contact ticks",
-	marks_count: "Ticks per light hit (0 for none)",
-	crack: "A small ink crack under the ticks (0 off)",
-	star: "The paper star (0 off). With no star and rays under 1, heavy hits leave bigger ticks instead",
-	zigzag: "The zigzag inked inside the star (0 off)",
-	ink: "How strong the ink of ticks, rays and speed lines is",
-	speed_lines: "Speed lines on lunges and charges (0 off)",
-	speed_count: "Lines in a set",
-	speed_len: "Length of the lines, as a share of the path",
-	smear: "Smear on swings (0 off)",
-	smear_drawings: "Drawings a smear or set of speed lines shows",
-	word_kill: "Chance a kill shows a word",
-	word_heavy: "Chance a heavy hit shows a word",
-	word_gap: "Seconds before another word can show",
-	word_drawings: "Drawings a word shows (it is held longer to be read)",
-	word_w: "Half width of the word's paper",
-	word_h: "Half height of the word's paper",
-	word_lift: "How far above the hit the word sits",
+	heavy_damage: [
+		1,
+		80,
+		1,
+		0,
+		"From this damage, a hit gets ink rays instead of ticks",
+	],
+	star_damage: [
+		1,
+		999,
+		1,
+		0,
+		"From this damage, a hit gets the paper star (999: never)",
+	],
+	marks_size: [6, 60, 1, 1, "Length of the ticks"],
+	marks_count: [0, 8, 1, 1, "Ticks per hit (0 for none)"],
+	crack: [0, 1, 1, 1, "The small ink crack under the ticks (0 off)"],
+	light_drawings: [1, 8, 1, 1, "Drawings the ticks show"],
+	light_stop: [0, 12, 1, 1, "Hit stop, in 60 Hz frames (changes the run)"],
+	rays_size: [
+		0,
+		120,
+		1,
+		2,
+		"Radius of the ring of rays (under 1: no rays, heavy hits get bigger ticks)",
+	],
+	heavy_drawings: [1, 8, 1, 2, "Drawings the rays show"],
+	heavy_stop: [0, 12, 1, 2, "Hit stop, in 60 Hz frames (changes the run)"],
+	star_size: [6, 120, 1, 3, "Radius of the star"],
+	star_spikes: [5, 24, 1, 3, "Spikes on the star"],
+	zigzag: [0, 1, 1, 3, "A zigzag inked inside the star (0 off)"],
+	star_rays: [
+		0,
+		3,
+		0.05,
+		3,
+		"Ink rays behind the star, as a multiple of its size (0: none)",
+	],
+	star_drawings: [1, 8, 1, 3, "Drawings the star shows"],
+	star_stop: [0, 16, 1, 3, "Hit stop, in 60 Hz frames (changes the run)"],
+	kill_size: [1, 2, 0.05, 4, "How much bigger a kill's effect is"],
+	kill_stop: [
+		0,
+		16,
+		1,
+		4,
+		"A kill freezes at least this many frames (changes the run)",
+	],
+	word_star: [0, 1, 0.05, 5, "Chance a paper-star hit shows a word"],
+	word_heavy: [0, 1, 0.05, 5, "Chance an ink-rays hit shows a word"],
+	word_kill: [
+		0,
+		1,
+		0.05,
+		5,
+		"Chance a kill shows a word, whatever its damage (from the kill words)",
+	],
+	word_gap: [0, 2, 0.05, 5, "Seconds before another word can show"],
+	word_drawings: [
+		1,
+		30,
+		1,
+		5,
+		"Drawings a word shows (it is held longer to be read)",
+	],
+	word_w: [10, 160, 1, 5, "Half width of the word's paper"],
+	word_h: [8, 100, 1, 5, "Half height of the word's paper"],
+	word_lift: [0, 120, 1, 5, "How far above the hit the word sits"],
+	smear: [0, 1, 1, 6, "Smear on swings (0 off)"],
+	speed_lines: [0, 1, 1, 6, "Speed lines on lunges and charges (0 off)"],
+	speed_count: [1, 16, 1, 6, "Lines in a set"],
+	speed_len: [0.2, 2, 0.05, 6, "Length of the lines, as a share of the path"],
+	smear_drawings: [1, 8, 1, 6, "Drawings a smear or set of lines shows"],
+	hold: [
+		1,
+		8,
+		1,
+		7,
+		"60 Hz frames each drawing is held: 4 is about 15 drawings a second",
+	],
+	ink: [0, 1, 0.05, 7, "How strong the ink of ticks, rays and speed lines is"],
+	jitter: [0, 2, 0.05, 7, "How far each drawing turns at random, in radians"],
+	shrink: [
+		0,
+		0.4,
+		0.01,
+		7,
+		"How much smaller each drawing is than the one before",
+	],
+	lift: [
+		0,
+		1.5,
+		0.05,
+		7,
+		"How high up the body the hit lands, in body heights",
+	],
 };
 const COLORS = [
-	["burst", "Impact burst", "Paper colour of the impact star"],
-	["word", "SFX words", "Paper colour behind the word"],
+	["star", 3, "star paper", "Paper colour of the star"],
+	["word", 5, "word paper", "Paper colour behind the word"],
 ];
 const FONTS = [
 	"Bakudai",
@@ -103,77 +154,54 @@ const TEXT_RANGES = {
 	],
 };
 const SPEEDS = [1, 0.5, 0.25];
-const NO_WORDS = { word_kill: 0, word_heavy: 0 };
+const NO_WORDS = { word_star: 0, word_kill: 0, word_heavy: 0 };
 const NO_SWINGS = { smear: 0, speed_lines: 0 };
 /**
  * Whole looks to start tuning from, each a set of numbers and lettering over the defaults in content/game.json.
  * Picking one replaces every tuned number and the lettering; the word lists stay.
  */
 export const PRESETS = {
-	default: { label: "Default", tip: "The defaults in content/game.json" },
+	default: {
+		label: "Ink rays + paper star",
+		tip: "The defaults: ticks, ink rays from 16 damage, a paper star from 34, words on half the star hits",
+	},
+	no_words: {
+		label: "No words",
+		tip: "The defaults with no SFX words",
+		numbers: NO_WORDS,
+	},
 	ink_rays: {
-		label: "Ink rays",
-		tip: "No paper: heavy hits get a small ring of ink rays; no words",
-		numbers: {
-			star: 0,
-			rays_size: 1.3,
-			burst_size: 22,
-			ink: 0.75,
-			...NO_WORDS,
-		},
+		label: "Ink rays only",
+		tip: "Never the paper star: ticks, then ink rays; no words",
+		numbers: { star_damage: 999, ...NO_WORDS },
 	},
 	paper_star: {
-		label: "Paper star",
-		tip: "A small plain paper star with no ink inside it and no rays; no words",
-		numbers: {
-			zigzag: 0,
-			rays_size: 0,
-			burst_size: 18,
-			burst_spikes: 9,
-			...NO_WORDS,
-		},
-	},
-	ticks: {
-		label: "Ticks only",
-		tip: "Every hit leaves a few ink ticks, bigger on heavy hits; no burst, smear, lines or words",
-		numbers: {
-			star: 0,
-			rays_size: 0,
-			marks_size: 16,
-			crack: 0,
-			ink: 0.7,
-			...NO_SWINGS,
-			...NO_WORDS,
-		},
+		label: "Paper star only",
+		tip: "No rays: ticks, then the paper star from 34 damage; no words",
+		numbers: { heavy_damage: 999, ...NO_WORDS },
 	},
 	whisper: {
 		label: "Whisper",
-		tip: "Faint, tiny ink rays and two ticks, held briefly; no smear, lines or words",
+		tip: "Fainter and smaller, held briefly; no smear, lines or words",
 		numbers: {
-			star: 0,
-			rays_size: 1.15,
-			burst_size: 16,
+			ink: 0.45,
+			rays_size: 20,
+			star_size: 13,
 			marks_size: 12,
 			marks_count: 2,
 			crack: 0,
-			ink: 0.45,
 			hold: 3,
-			kill_drawings: 2,
+			star_drawings: 2,
 			...NO_SWINGS,
 			...NO_WORDS,
 		},
-	},
-	kills_only: {
-		label: "Kills only",
-		tip: "Nothing on ordinary hits; a kill gets the burst and sometimes a word",
-		numbers: { heavy_damage: 999, marks_count: 0, crack: 0, ...NO_SWINGS },
 	},
 	hit_stop: {
 		label: "Hit stop only",
 		tip: "No drawings at all, only the freeze on contact: the baseline to compare with",
 		numbers: {
-			star: 0,
 			rays_size: 0,
+			star_damage: 999,
 			marks_count: 0,
 			crack: 0,
 			...NO_SWINGS,
@@ -182,21 +210,25 @@ export const PRESETS = {
 	},
 	loud: {
 		label: "Loud (first try)",
-		tip: "The first version: big gold stars, vermilion words, turning and shrinking drawings",
+		tip: "The first version: big gold stars with a zigzag and rays on every heavy hit, vermilion words, turning and shrinking drawings",
 		numbers: {
 			hold: 5,
-			heavy_drawings: 3,
+			star_damage: 16,
+			star_drawings: 3,
 			jitter: 0.6,
 			shrink: 0.12,
 			lift: 0.55,
-			burst_size: 46,
-			rays_size: 1.75,
-			burst_r: 0.98,
-			burst_g: 0.86,
-			burst_b: 0.45,
+			ink: 0.92,
+			star_size: 46,
+			star_spikes: 11,
+			zigzag: 1,
+			star_rays: 1.75,
+			star_r: 0.98,
+			star_g: 0.86,
+			star_b: 0.45,
 			marks_size: 32,
+			word_star: 0.2,
 			word_kill: 0.6,
-			word_heavy: 0.2,
 			word_drawings: 9,
 			word_w: 64,
 			word_h: 40,
@@ -219,12 +251,12 @@ const INK = "#2b2622";
 const FAINT = "#b9ae95";
 /** The scenes that show comic effects, first the one shown at the start. */
 const FX_SCENES = [
-	"cleave",
-	"cleave_kill",
-	"swing",
-	"kill",
 	"lunge_through",
+	"cleave",
+	"swing",
 	"pulse",
+	"cleave_kill",
+	"kill",
 	"talisman",
 ];
 
@@ -237,8 +269,9 @@ const fromHex = (h) =>
 	[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const round = (v) => Math.round(v * 1000) / 1000;
 
-/** The word keys in src/i18n.js, by tier name. */
-const WORD_KEYS = { kill: "fx.words.kill", heavy: "fx.words.heavy" };
+/** The word keys in src/i18n.js, by list: kills, and other hits. */
+const WORD_KEYS = { heavy: "fx.words.heavy", kill: "fx.words.kill" };
+const WORD_LABELS = { heavy: "Hit words", kill: "Kill words" };
 
 /** Apply tuned comic values (from this browser's ?debug store) to the core and the words layer. */
 export function applyComic(core, words, tuned) {
@@ -307,7 +340,10 @@ export function addFxGallery(store, game) {
 	function save() {
 		const all = store.load();
 		const numbers = Object.fromEntries(
-			Object.entries(tuned.numbers).filter(([k, v]) => v !== COMIC.numbers[k]),
+			Object.entries(tuned.numbers).filter(
+				// Numbers no longer used (renamed or dropped) are left behind.
+				([k, v]) => k in COMIC.numbers && v !== COMIC.numbers[k],
+			),
 		);
 		const text = Object.fromEntries(
 			Object.entries(tuned.text).filter(([k, v]) => v !== COMIC.text[k]),
@@ -332,7 +368,14 @@ export function addFxGallery(store, game) {
 	#fxg button:focus-visible { outline: 2px solid #2f6b5a; }
 	#fxg button.on { background: #2f6b5a; color: #fffdf6; border-color: #2f6b5a; }
 	#fxSide { overflow: auto; display: flex; flex-direction: column; gap: 8px; }
-	#fxSide h3 { font: 600 12px system-ui, sans-serif; margin: 6px 0 2px; color: #2f6b5a; }
+	#fxSide section { border-top: 1px solid ${FAINT}; padding-top: 4px; }
+	#fxSide section:first-child { border-top: none; }
+	#fxSide h3 { font: 600 13px system-ui, sans-serif; margin: 4px 0 0; color: #2f6b5a; }
+	#fxSide h4 { font: 600 12px system-ui, sans-serif; margin: 8px 0 2px; color: #7a6f5c; }
+	#fxSide .about { margin: 0 0 4px; color: #7a6f5c; }
+	#fxSide .ladder { border-collapse: collapse; margin: 2px 0; font-variant-numeric: tabular-nums; }
+	#fxSide .ladder td, #fxSide .ladder th { padding: 0 10px 0 0; text-align: left; }
+	#fxSide .ladder th { color: #7a6f5c; font-weight: 500; }
 	#fxSide .row { display: grid; grid-template-columns: 7.5em minmax(5em, 1fr) 3.4em 1.8em; gap: 6px; align-items: center; }
 	#fxSide .row input[type=range] { width: 100%; min-width: 0; margin: 0; }
 	#fxSide output { font-variant-numeric: tabular-nums; }
@@ -367,31 +410,52 @@ export function addFxGallery(store, game) {
 		<output>${round(value)}</output><button type="button" data-reset="${id}" title="Reset to ${dflt}">↺</button></div>`;
 	}
 
+	/** Each skill's base damage and the effect it gets now, so the thresholds can be read against the game. */
+	function ladder() {
+		const n = tuned.numbers;
+		const effect = (d) =>
+			d >= n.star_damage
+				? "paper star"
+				: d >= n.heavy_damage && n.rays_size >= 1
+					? "ink rays"
+					: d >= n.heavy_damage
+						? "bigger ticks"
+						: "ticks";
+		const rows = [...SKILLS]
+			.sort((a, b) => a.damage - b.damage)
+			.map(
+				(sk) =>
+					`<tr><td>${sk.name}</td><td>${sk.damage}</td><td>${effect(sk.damage)}</td></tr>`,
+			)
+			.join("");
+		return `<table class="ladder"><tr><th>skill</th><th>damage</th><th>gets</th></tr>${rows}</table>
+		<p class="about">Base damage; cards and elements add to it.</p>`;
+	}
+
 	function buildSide() {
-		const groups = {};
+		const groups = GROUPS.map(() => []);
 		for (const k of COMIC_KEYS) {
-			if (!RANGES[k]) continue;
-			const g = RANGES[k][3];
-			groups[g] ??= [];
-			groups[g].push(
+			const r = RANGES[k];
+			if (!r) continue;
+			groups[r[3]].push(
 				row(
 					`fx_${k}`,
 					k.replaceAll("_", " "),
-					HELP[k] ?? "",
-					RANGES[k],
+					r[4],
+					r,
 					tuned.numbers[k],
 					COMIC.numbers[k],
 				),
 			);
 		}
-		for (const [key, group, help] of COLORS) {
+		for (const [key, group, label, help] of COLORS) {
 			const n = tuned.numbers;
 			const d = COMIC.numbers;
 			const v = toHex(n[`${key}_r`], n[`${key}_g`], n[`${key}_b`]);
 			const dv = toHex(d[`${key}_r`], d[`${key}_g`], d[`${key}_b`]);
 			groups[
 				group
-			].push(`<div class="row ${v !== dv ? "tuned" : ""}" title="${help}"><label for="fx_c_${key}">${key} paper</label>
+			].push(`<div class="row ${v !== dv ? "tuned" : ""}" title="${help}"><label for="fx_c_${key}">${label}</label>
 			<input id="fx_c_${key}" data-color="${key}" type="color" value="${v}"><output>${v}</output>
 			<button type="button" data-reset-color="${key}" title="Reset to ${dv}">↺</button></div>`);
 		}
@@ -402,16 +466,13 @@ export function addFxGallery(store, game) {
 				const own = tuned.words?.[lang]?.[name];
 				const text = own ?? t(key);
 				const missing = missingGlyphs(tx.font, text);
-				return `<div class="${own !== undefined ? "tuned" : ""}"><label for="fx_w_${name}">${name === "kill" ? "Kill words" : "Heavy hit words"}</label>
+				return `<div class="${own !== undefined ? "tuned" : ""}"><label for="fx_w_${name}">${WORD_LABELS[name]}</label>
 				<button type="button" data-reset-words="${name}" title="Back to src/i18n.js">↺</button>
 				<textarea id="fx_w_${name}" data-words="${name}" rows="2" spellcheck="false">${text}</textarea>
 				${missing.length ? `<div class="warn">${tx.font} has no ${missing.join(" ")}: add the words to src/i18n.js and run tools/subset-fonts.sh</div>` : ""}</div>`;
 			})
 			.join("");
-		side.innerHTML = `${Object.entries(groups)
-			.map(([g, rows]) => `<h3>${g}</h3>${rows.join("")}`)
-			.join("")}
-		<h3>Lettering</h3>
+		const lettering = `<h4>Lettering</h4>
 		<div class="row ${tx.font !== COMIC.text.font ? "tuned" : ""}"><label for="fx_font">font</label>
 		  <select id="fx_font">${FONTS.map((f) => `<option ${f === tx.font ? "selected" : ""}>${f}</option>`).join("")}</select><span></span>
 		  <button type="button" data-reset-text="font" title="Reset to ${COMIC.text.font}">↺</button></div>
@@ -436,9 +497,13 @@ export function addFxGallery(store, game) {
 				).replace("<input ", `<input data-text="${k}" `),
 			)
 			.join("")}
-		<h3>Words (${lang})</h3>
-		<div>Separate words with |. <label>Language <select id="fx_lang">${LANGS.map((l) => `<option ${l === lang ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
-		${wordRows}
+		<h4>Words (${lang})</h4>
+		<div>Separate words with |. Kills use the kill words, other hits the hit words. <label>Language <select id="fx_lang">${LANGS.map((l) => `<option ${l === lang ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
+		${wordRows}`;
+		side.innerHTML = `${GROUPS.map(
+			([g, about], i) =>
+				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${groups[i].join("")}${i === 5 ? lettering : ""}</section>`,
+		).join("")}
 		<h3>Keep</h3>
 		<div style="display:flex;flex-wrap:wrap;gap:6px">
 		  <button type="button" id="fxCopy" title="Copy the comic block for content/game.json and the word lines for src/i18n.js">Copy values</button>
@@ -458,6 +523,7 @@ export function addFxGallery(store, game) {
 					+el.value !== COMIC.numbers[k],
 				);
 				changed();
+				side.querySelector("#fxLadder").innerHTML = ladder();
 			};
 		}
 		for (const el of side.querySelectorAll("[data-reset]")) {
@@ -652,7 +718,7 @@ export function addFxGallery(store, game) {
 		placeCanvas();
 		if (!view.paused) stage.step(dt * view.speed);
 		const s = stage.time.toFixed(2);
-		note.textContent = `${view.note || "Light hits leave ticks, heavy hits a burst, kills a bigger burst and maybe a word."} · scene ${s} s`;
+		note.textContent = `${view.note || "Light hits leave ink ticks, heavy hits ink rays, big hits a paper star; see the table on the left."} · scene ${s} s`;
 		return true;
 	};
 }

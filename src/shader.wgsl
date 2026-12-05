@@ -346,7 +346,7 @@ fn shape(part: i32, p: vec2f, h: vec2f, seed: f32) -> Shape {
         let y = (-0.85 + 1.7 * (f32(k) + 0.5) / f32(n) + 0.2 * (hk - 0.5)) * h.y;
         let x0 = (-1.0 + 0.6 * hash21(vec2f(f32(k) + 5.0, v * 43.0))) * h.x;
         let x1 = (1.0 - 0.6 * hash21(vec2f(f32(k) + 7.0, v * 43.0))) * h.x;
-        let th = 0.6 + 1.6 * hash21(vec2f(f32(k) + 11.0, v * 43.0));
+        let th = 0.3 + 0.6 * hash21(vec2f(f32(k) + 11.0, v * 43.0));
         // Thinner towards the trailing (-x) end.
         let tx = clamp((p.x - x0) / max(x1 - x0, 1.0), 0.0, 1.0);
         d = min(d, sdSeg(p, vec2f(x0, y), vec2f(x1, y)) - th * (0.35 + 0.65 * tx));
