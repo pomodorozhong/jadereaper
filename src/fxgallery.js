@@ -15,17 +15,21 @@ const GROUPS = [
 	],
 	[
 		"Touch marks",
-		"A few small star outlines round the point of contact, drawn as spikes that don't join up.",
+		"Small broken star outlines round the point of contact, drawn as spikes that don't join up.",
 	],
 	[
-		"Star shape",
+		"Mark shape",
 		"Sizes and widths are shares of the cluster's radius. Start from a shape, then fine-tune.",
 	],
 	[
-		"Between drawings",
+		"Marks between drawings",
 		"How much the marks change from one drawing to the next. 0 keeps them where the first drawing put them.",
 	],
 	["Paper star", "A small star cut from plain paper, instead of the marks."],
+	[
+		"Star between drawings",
+		"How much the paper star changes from one drawing to the next. 0 keeps it as its first drawing put it.",
+	],
 	[
 		"Hit stop",
 		"The freeze on contact, in 60 Hz frames. It changes the run, unlike the drawings.",
@@ -137,33 +141,75 @@ const RANGES = {
 		4,
 		"Frames each drawing of the star is held, so it can stay longer than the marks (star drawings × star hold = how long it shows)",
 	],
-	light_stop: [0, 12, 1, 5, "Hit stop of a ray hit under the heavy damage"],
-	heavy_damage: [1, 120, 1, 5, "From this damage, a ray hit freezes longer"],
-	heavy_stop: [0, 12, 1, 5, "Hit stop of a ray hit from the heavy damage"],
-	star_stop: [0, 16, 1, 5, "Hit stop of a paper-star hit"],
-	kill_stop: [0, 16, 1, 5, "A kill freezes at least this many frames"],
-	kill_size: [1, 2, 0.05, 6, "How much bigger a kill's effect is"],
+	light_stop: [0, 12, 1, 6, "Hit stop of a ray hit under the heavy damage"],
+	heavy_damage: [1, 120, 1, 6, "From this damage, a ray hit freezes longer"],
+	heavy_stop: [0, 12, 1, 6, "Hit stop of a ray hit from the heavy damage"],
+	star_stop: [0, 16, 1, 6, "Hit stop of a paper-star hit"],
+	kill_stop: [0, 16, 1, 6, "A kill freezes at least this many frames"],
+	kill_size: [1, 2, 0.05, 7, "How much bigger a kill's effect is"],
 	hold: [
 		1,
 		8,
 		1,
-		7,
+		8,
 		"60 Hz frames each touch-mark drawing is held (the star has its own, star hold): 1 is a new drawing every frame, 5 is film on twos",
 	],
-	jitter: [0, 2, 0.05, 7, "How far each drawing turns at random, in radians"],
+	jitter: [0, 2, 0.05, 8, "How far each drawing turns at random, in radians"],
 	shrink: [
 		0,
 		0.4,
 		0.01,
-		7,
+		8,
 		"How much smaller each drawing is than the one before",
 	],
 	lift: [
 		0,
 		1.5,
 		0.05,
-		7,
+		8,
 		"How high up the body the hit lands, in body heights",
+	],
+	star_settle: [
+		0,
+		30,
+		1,
+		5,
+		"The drawing from which the star holds still (0: the first drawing stays all along)",
+	],
+	star_move: [
+		0,
+		1,
+		0.01,
+		5,
+		"How far the star moves between drawings, in its own radii",
+	],
+	star_resize: [
+		0,
+		1,
+		0.01,
+		5,
+		"How much the star's size changes between drawings",
+	],
+	star_spin: [
+		0,
+		1,
+		0.01,
+		5,
+		"How much the star turns between drawings (1: any angle)",
+	],
+	star_reshape: [
+		0,
+		1,
+		1,
+		5,
+		"1: the spikes are redrawn each drawing; 0: the star keeps its spikes",
+	],
+	star_pop: [
+		0.5,
+		2,
+		0.05,
+		5,
+		"How big the first drawing is (1: the same as the rest)",
 	],
 };
 const SPEEDS = [1, 0.5, 0.25];
@@ -176,32 +222,21 @@ const TOUCH_SHAPES = {
 	Closed: { touch_gap: 0, touch_missing: 0 },
 	Busy: { touch_count: 4, touch_spread: 0.75, touch_mark: 0.3 },
 };
-/** How much the marks change between drawings, to start from: each sets only these numbers. */
+/** How much an effect changes between drawings, to start from: each sets only these numbers, by their names
+ * after the touch_ or star_ prefix (a name an effect lacks, such as the star's stagger, is skipped). */
 const MOTIONS = {
-	Still: {
-		touch_settle: 0,
-		touch_move: 0,
-		touch_resize: 0,
-		touch_spin: 0,
-		touch_reshape: 0,
-	},
-	Gentle: {},
-	Lively: {
-		touch_settle: 8,
-		touch_move: 0.6,
-		touch_resize: 0.5,
-		touch_spin: 0.6,
-		touch_reshape: 1,
-	},
+	Still: { settle: 0, move: 0, resize: 0, spin: 0, reshape: 0 },
+	Gentle: { settle: 2, move: 0.1, resize: 0.1, spin: 0.15, reshape: 1 },
+	Lively: { settle: 8, move: 0.6, resize: 0.5, spin: 0.6, reshape: 1 },
 };
 const MOTION_KEYS = [
-	"touch_settle",
-	"touch_move",
-	"touch_resize",
-	"touch_spin",
-	"touch_reshape",
-	"touch_pop",
-	"touch_stagger",
+	"settle",
+	"move",
+	"resize",
+	"spin",
+	"reshape",
+	"pop",
+	"stagger",
 ];
 const TOUCH_KEYS = [
 	"touch_count",
@@ -384,14 +419,14 @@ export function addFxGallery(store, game) {
 		<p class="about">Base damage; cards and elements add to it. A kill freezes at least the kill stop.</p>`;
 	}
 
-	/** Buttons that set how much the marks change between drawings. */
-	function motionButtons() {
+	/** Buttons that set how much an effect (prefix touch or star) changes between drawings. */
+	function motionButtons(prefix) {
 		return `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">${Object.keys(
 			MOTIONS,
 		)
 			.map(
 				(name) =>
-					`<button type="button" data-motion="${name}" title="Set the marks' motion to ${name}">${name}</button>`,
+					`<button type="button" data-motion="${name}" data-prefix="${prefix}" title="Set the motion to ${name}">${name}</button>`,
 			)
 			.join("")}</div>`;
 	}
@@ -416,7 +451,7 @@ export function addFxGallery(store, game) {
 		groups[4].push(colorRow("star", "star paper", "Paper colour of the star"));
 		side.innerHTML = `${GROUPS.map(
 			([g, about], i) =>
-				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${i === 2 ? shapeButtons() : ""}${i === 3 ? motionButtons() : ""}${groups[i].join("")}</section>`,
+				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 0 ? `<div id="fxLadder">${ladder()}</div>` : ""}${i === 2 ? shapeButtons() : ""}${i === 3 ? motionButtons("touch") : ""}${i === 5 ? motionButtons("star") : ""}${groups[i].join("")}</section>`,
 		).join("")}
 		<section><h3>Keep</h3>
 		<div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -471,8 +506,11 @@ export function addFxGallery(store, game) {
 		for (const b of side.querySelectorAll("[data-motion]"))
 			b.onclick = () => {
 				const motion = MOTIONS[b.dataset.motion];
-				for (const k of MOTION_KEYS)
-					tuned.numbers[k] = motion[k] ?? COMIC.numbers[k];
+				for (const name of MOTION_KEYS) {
+					const k = `${b.dataset.prefix}_${name}`;
+					if (k in COMIC.numbers)
+						tuned.numbers[k] = motion[name] ?? COMIC.numbers[k];
+				}
 				changed();
 				buildSide();
 			};

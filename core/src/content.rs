@@ -100,6 +100,12 @@ pub struct ComicTune {
     pub touch_stagger: f32,
     pub star_size: f32,
     pub star_spikes: f32,
+    pub star_settle: f32,
+    pub star_move: f32,
+    pub star_resize: f32,
+    pub star_spin: f32,
+    pub star_reshape: f32,
+    pub star_pop: f32,
     pub star_r: f32,
     pub star_g: f32,
     pub star_b: f32,
@@ -143,11 +149,17 @@ impl ComicTune {
         touch_stagger: 0.0,
         star_size: 18.0,
         star_spikes: 5.0,
+        star_settle: 30.0,
+        star_move: 0.0,
+        star_resize: 0.0,
+        star_spin: 0.0,
+        star_reshape: 1.0,
+        star_pop: 1.0,
         star_r: 0.97,
         star_g: 0.94,
         star_b: 0.86,
     };
-    pub const KEYS: [&'static str; 40] = ["hold", "touch_drawings", "star_drawings", "star_hold", "light_stop", "heavy_stop", "star_stop", "kill_stop", "heavy_damage", "star_damage", "kill_size", "jitter", "shrink", "lift", "touch_size", "ink", "touch_paper", "touch_r", "touch_g", "touch_b", "touch_count", "touch_spread", "touch_mark", "touch_width", "touch_spikes", "touch_inner", "touch_gap", "touch_missing", "touch_settle", "touch_move", "touch_resize", "touch_spin", "touch_reshape", "touch_pop", "touch_stagger", "star_size", "star_spikes", "star_r", "star_g", "star_b"];
+    pub const KEYS: [&'static str; 46] = ["hold", "touch_drawings", "star_drawings", "star_hold", "light_stop", "heavy_stop", "star_stop", "kill_stop", "heavy_damage", "star_damage", "kill_size", "jitter", "shrink", "lift", "touch_size", "ink", "touch_paper", "touch_r", "touch_g", "touch_b", "touch_count", "touch_spread", "touch_mark", "touch_width", "touch_spikes", "touch_inner", "touch_gap", "touch_missing", "touch_settle", "touch_move", "touch_resize", "touch_spin", "touch_reshape", "touch_pop", "touch_stagger", "star_size", "star_spikes", "star_settle", "star_move", "star_resize", "star_spin", "star_reshape", "star_pop", "star_r", "star_g", "star_b"];
     /// A number by its index in `KEYS`, for the ?fx setter.
     pub fn field_mut(&mut self, i: usize) -> Option<&mut f32> {
         Some(match i {
@@ -188,9 +200,15 @@ impl ComicTune {
             34 => &mut self.touch_stagger,
             35 => &mut self.star_size,
             36 => &mut self.star_spikes,
-            37 => &mut self.star_r,
-            38 => &mut self.star_g,
-            39 => &mut self.star_b,
+            37 => &mut self.star_settle,
+            38 => &mut self.star_move,
+            39 => &mut self.star_resize,
+            40 => &mut self.star_spin,
+            41 => &mut self.star_reshape,
+            42 => &mut self.star_pop,
+            43 => &mut self.star_r,
+            44 => &mut self.star_g,
+            45 => &mut self.star_b,
             _ => return None,
         })
     }

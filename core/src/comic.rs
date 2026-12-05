@@ -8,7 +8,9 @@
 //!   flat ink, or with `touch_paper` as strokes cut from paper with a white margin.
 //! - From `star_damage`: a small star cut from plain paper, instead of the marks.
 //!
-//! The paper star's drawings are held `star_hold` frames each, so it can stay longer than the marks.
+//! The paper star's drawings are held `star_hold` frames each, so it can stay longer than the marks, and it can
+//! move, resize, turn and settle between drawings like the marks (`star_settle`, `star_move`, `star_resize`,
+//! `star_spin`, `star_reshape`, `star_pop`).
 //!
 //! The hit-stop is longer for harder hits: `light_stop` under `heavy_damage`, `heavy_stop` from it, `star_stop` for
 //! the paper star.
@@ -213,6 +215,47 @@ impl Game {
         }
     }
 
+    /// Draw the paper star, drawing `k`, changing between drawings like the touch marks: from its fixed place, size
+    /// and turn towards a fresh one by `star_move` (in star radii), `star_resize` and `star_spin`, with new spikes each
+    /// drawing when `star_reshape` is on, still from drawing `star_settle` on, and `star_pop` times bigger at first.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_star(
+        &mut self,
+        c: &Comic,
+        k: u32,
+        x: f32,
+        y: f32,
+        r: f32,
+        turn: f32,
+        spikes: f32,
+        paper: [f32; 4],
+    ) {
+        let t = self.comic_tune;
+        let ke = k.min(t.star_settle.round().max(0.0) as u32);
+        let now = |salt: f32| vary(c.seed, ke, salt);
+        let pop = if k == 0 { t.star_pop.max(0.1) } else { 1.0 };
+        let r = r * (1.0 + t.star_resize * (now(13.0) - 0.5)) * pop;
+        let dx = t.star_move * (now(11.0) - 0.5) * 2.0 * c.size;
+        let dy = t.star_move * (now(12.0) - 0.5) * 2.0 * c.size;
+        let spin = t.star_spin * (now(14.0) - 0.5) * TAU;
+        let shape = if t.star_reshape > 0.0 {
+            now(2.0)
+        } else {
+            vary(c.seed, 0, 2.0)
+        };
+        self.put(
+            x + dx,
+            y + dy,
+            r,
+            r,
+            c.rot + turn + spin,
+            P_BURST,
+            0.0,
+            spikes + shape * 0.99,
+            paper,
+        );
+    }
+
     /// Draw every comic effect, above everything else.
     pub(crate) fn draw_comics(&mut self) {
         let t = self.comic_tune;
@@ -231,21 +274,10 @@ impl Game {
             // Each drawing: its own variant, turn and size.
             let turn = t.jitter * (vary(c.seed, k, 1.0) - 0.5);
             let r = c.size * (1.0 - t.shrink * k as f32).max(0.3);
-            let dseed = vary(c.seed, k, 2.0);
             let (x, y) = (c.x, c.y - c.z);
             match c.kind {
                 ComicKind::Touch => self.draw_touch(&c, k, x, y, r, turn, touch, ink),
-                ComicKind::Star => self.put(
-                    x,
-                    y,
-                    r,
-                    r,
-                    c.rot + turn,
-                    P_BURST,
-                    0.0,
-                    spikes + dseed * 0.99,
-                    paper,
-                ),
+                ComicKind::Star => self.draw_star(&c, k, x, y, r, turn, spikes, paper),
             }
         }
     }
