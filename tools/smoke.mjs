@@ -42,6 +42,8 @@ const browser = await chromium.launch({
 		"--enable-unsafe-webgpu",
 		"--use-angle=swiftshader",
 		"--disable-gpu-watchdog",
+		// Chromium's own errors, which DEBUG=pw:browser shows.
+		"--enable-logging=stderr",
 	],
 	channel,
 });
@@ -139,7 +141,11 @@ try {
 				`bad animation state for the player: ${JSON.stringify(player)}`,
 			);
 		}
-		outcome = `WebGPU available; played ${PLAY_MS / 1000} s of a run`;
+		const adapter = await page.evaluate(async () => {
+			const a = await navigator.gpu.requestAdapter();
+			return a ? `${a.info.vendor} ${a.info.architecture}` : "none";
+		});
+		outcome = `WebGPU available (${adapter}); played ${PLAY_MS / 1000} s of a run`;
 
 		// The sound gallery: a button that another element covers can't be clicked, which once froze the page.
 		await page.goto(`${url}?sounds`);
