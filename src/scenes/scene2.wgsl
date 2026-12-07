@@ -1,8 +1,8 @@
 // Scene 2: a pop-up book (#71). Goes after kit.wgsl.
 //
 // Nothing turns to the camera. Every puppet is a card standing upright on the page, facing the reader, with
-// its parts a few units apart in depth like the layers of a pop-up, so the swaying camera shows them slide over
-// each other. A card is hinged along its foot: it rocks from side to side as it walks, hinges back to wind up
+// its parts a few units apart in depth like the layers of a pop-up, so the perspective camera shows them slide over
+// each other as a puppet crosses the room. A card is hinged along its foot: it rocks from side to side as it walks, hinges back to wind up
 // and snaps forward to strike, and folds flat onto the page for its roll. The props are folded white paper,
 // pleated and creased, and they fold down onto the page when they would hide the player.
 //

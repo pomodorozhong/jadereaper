@@ -2,8 +2,8 @@
 //
 // The paper: every puppet is a card fixed upright on the page, facing the reader; its parts stand a few units
 // apart in depth. Nothing turns to the camera.
-// The camera: perspective and low, like reading a book on a table. It drifts from side to side on its own and
-// swings a little with the player's place in the room, so the layers shift against each other.
+// The camera: perspective and low, like reading a book on a table, square to the page. It does not turn: it
+// only follows the core's camera point.
 // Movement: a card is hinged along its foot. It rocks like a puppet on a stick as it walks, and folds flat onto
 // the page and springs back up for its roll.
 // Attacks: the card hinges back to wind up and snaps forward to strike; the cut is a blade of paper banked on
@@ -90,16 +90,9 @@ export default {
 		const s = view.state;
 		const h = view.kit.base.view.h;
 		const fov = 0.5;
-		const [x0, , x1] = view.arena ?? [-450, 0, 450];
-		const px = view.player?.x ?? 0;
-		// Drift on its own, and swing against the player's place across the room.
-		const sway =
-			0.05 * Math.sin(view.time * 0.5) -
-			0.16 * clamp((px - (x0 + x1) / 2) / (x1 - x0), -0.5, 0.5);
-		view.yaw = ease(view.yaw ?? sway, sway, 2.5, view.dt || 0);
 		return {
 			target: [s[12], 30, s[13] + 10],
-			yaw: view.yaw,
+			yaw: 0,
 			pitch: 0.56,
 			fov,
 			dist: (h * 0.94) / (2 * Math.tan(fov / 2)),

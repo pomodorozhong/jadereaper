@@ -11,7 +11,7 @@ Trees and rocks are looks only; nothing collides with them.
 | View | Paper | Camera | Files |
 | --- | --- | --- | --- |
 | 1 Billboards | Cards that turn to the camera, tipped back a share of its pitch | Perspective, 40 degrees | `scene1.js`, `scene1.wgsl` |
-| 2 Pop-up book | Cards fixed upright on the page, in layers | Perspective, low, swaying | `scene2.js`, `scene2.wgsl` |
+| 2 Pop-up book | Cards fixed upright on the page, in layers | Perspective, low, fixed angle | `scene2.js`, `scene2.wgsl` |
 | 3 Cardboard cutouts | Thick board that writes depth, lit and shadowed by a shadow map | Perspective, turned a little | `scene3.js`, `scene3.wgsl` |
 | 4 Tabletop | The flat art undistorted: upright cards stretched to undo the pitch | Orthographic, steep, fixed | `scene4.js`, `scene4.wgsl` |
 | 5 Paper world | Thin sheets that write depth, among paper trees and rocks that break | Perspective | `scene5.js`, `scene5.wgsl` |
