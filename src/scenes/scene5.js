@@ -231,14 +231,16 @@ export default {
 			} else if (p.phase === A.RECOVERY) {
 				curl = 0.3 * (1 - p.k) * Math.sin(p.phaseT * 30);
 			} else if (p.phase === A.ROLL) {
-				// A glide: tip flat towards where it is going and skim like a thrown card.
+				// A glide: tip flat towards where it is going and skim like a thrown card. It turns towards its way
+				// as it takes off and back to face front before it lands, so it comes out of the roll as it went in.
 				const t = clamp(p.k / 0.68, 0, 1);
 				const flat = 1.2 * Math.sin(t * Math.PI) ** 0.7;
+				const turn = smooth(0, 0.2, t) * (1 - smooth(0.7, 1, t));
 				if (p.dy <= 0) {
-					yaw = Math.atan2(-p.dx, -p.dy);
+					yaw = Math.atan2(-p.dx, -p.dy) * turn;
 					tip = flat;
 				} else {
-					yaw = Math.atan2(p.dx, p.dy);
+					yaw = Math.atan2(p.dx, p.dy) * turn;
 					tip = -flat;
 				}
 				hop = 14 * Math.sin(t * Math.PI);
