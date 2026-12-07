@@ -21,6 +21,9 @@ import { isLocalOnly, missingWasm, serve } from "./serve.mjs";
 
 const PLAY_MS = 3000;
 const TIMEOUT_MS = 20000;
+// A 3D scene view compiles its shader on the software adapter of a runner with no GPU, which takes about 5 s on a
+// fast machine and several times that on a CI runner.
+const SCENE_TIMEOUT_MS = 120000;
 
 const missing = missingWasm();
 if (missing) {
@@ -33,8 +36,13 @@ const url = `http://localhost:${server.address().port}/`;
 const channel = process.env.JR_BROWSER_CHANNEL || undefined;
 const browser = await chromium.launch({
 	// With its default software compositing the headless browser cannot show a WebGPU canvas: the first frame it
-	// presents loses the device. ANGLE on SwiftShader composites it, on a machine with a GPU or without (CI).
-	args: ["--enable-unsafe-webgpu", "--use-angle=swiftshader"],
+	// presents loses the device. ANGLE on SwiftShader composites it, on a machine with a GPU or without (CI). A slow
+	// shader compile on the software adapter must not trip the GPU watchdog, which drops the device.
+	args: [
+		"--enable-unsafe-webgpu",
+		"--use-angle=swiftshader",
+		"--disable-gpu-watchdog",
+	],
 	channel,
 });
 const problems = [];
@@ -173,7 +181,7 @@ try {
 			await page.waitForFunction(
 				(want) => window.jadereaper?.scenes?.view?.spec.id === want,
 				n,
-				{ timeout: TIMEOUT_MS },
+				{ timeout: SCENE_TIMEOUT_MS },
 			);
 			await page.locator('#title [data-action="start"]').click();
 			await page
@@ -201,7 +209,7 @@ try {
 				await page.waitForFunction(
 					() => window.jadereaper.scenes.view?.spec.id === 1,
 					null,
-					{ timeout: TIMEOUT_MS },
+					{ timeout: SCENE_TIMEOUT_MS },
 				);
 			}
 			if (consoleErrors.length + problems.length > before)
