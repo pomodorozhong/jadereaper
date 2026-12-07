@@ -6,7 +6,7 @@
 // top of the shared kit (kit.js, kit.wgsl, mesh.js), so deleting a view's two files and its entry in COUNT below
 // removes it.
 
-import { createKit, toGround, toScreen } from "./kit.js";
+import { createKit, smooth, toGround, toScreen } from "./kit.js";
 
 /** How many views there are: scene1.js to sceneN.js. */
 export const COUNT = 5;
@@ -14,6 +14,12 @@ export const COUNT = 5;
 const PAD_CYCLE = 8;
 /** World units kept round the flat view when the core culls, so a 3D camera that sees further finds its paper. */
 const CULL_PAD = 1600;
+/**
+ * The camera does not follow the aim in these views; it leads only towards a mouse at the screen's edge. The lead
+ * starts where the mouse is this share of the way from the middle to the edge, and is full at the second.
+ */
+const EDGE_START = 0.9;
+const EDGE_FULL = 0.98;
 
 /** The view number a ?scene value asks for, 1..COUNT (anything else is 1). */
 export function sceneNumber(value) {
@@ -108,6 +114,31 @@ export function createScenes({ n, renderer, core, canvas }) {
 		return toGround(view.camera, nx, ny, 0);
 	}
 
+	/**
+	 * Where the camera leads (`jr_set_cam_lead`): towards a mouse at the screen's edge, as a ground direction from
+	 * the screen's middle whose length is the share of the full lead; nothing anywhere else, or for the stick.
+	 * @param aim the input's aim (src/input.js)
+	 */
+	function edgeLead(aim) {
+		if (aim?.kind !== "mouse" || !view?.camera) return [0, 0];
+		const r = canvas.getBoundingClientRect();
+		const nx = ((aim.x - r.left) / r.width) * 2 - 1;
+		const ny = 1 - ((aim.y - r.top) / r.height) * 2;
+		const k = smooth(
+			EDGE_START,
+			EDGE_FULL,
+			Math.max(Math.abs(nx), Math.abs(ny)),
+		);
+		if (k <= 0) return [0, 0];
+		const at = toGround(view.camera, nx, ny, 0);
+		const mid = toGround(view.camera, 0, 0, 0);
+		if (!at || !mid) return [0, 0];
+		const dx = at[0] - mid[0];
+		const dy = at[1] - mid[1];
+		const len = Math.hypot(dx, dy) || 1;
+		return [(dx / len) * k, (dy / len) * k];
+	}
+
 	/** Where on the page (client coordinates) the point `up` above ground point (x, y) shows, or null. */
 	function place(x, y, up) {
 		if (!view?.camera) return null;
@@ -126,6 +157,7 @@ export function createScenes({ n, renderer, core, canvas }) {
 		advance,
 		draw,
 		aim,
+		edgeLead,
 		place,
 		get current() {
 			return current;
