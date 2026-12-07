@@ -23,11 +23,6 @@ import { addSoundGallery } from "./sounds.js";
 import { addFxGallery, applyComic } from "./fxgallery.js";
 import { SCENE_ZOOM } from "./stage.js";
 
-// In a 3D scene view (?scene) the mouse aims like the right stick: no aim within this many world units of the
-// player, and none once it has rested this many seconds with no button held.
-const MOUSE_DEADZONE = 90;
-const MOUSE_RELEASE = 0.8;
-
 /** Each monster's waddle: how far it tilts each way (degrees) and how often it changes pose (per second).
  * Tuned by the maintainer. Mirrors KINDS in core/src/defs.rs, which the core starts from; the ?debug panel sends
  * changes (jr_set_waddle). */
@@ -663,17 +658,10 @@ async function boot() {
 	function aimOffset(aim, s, view) {
 		if (!aim) return [0, 0];
 		if (aim.kind === "stick") return [aim.x * 200, aim.y * 200];
-		// A 3D scene view finds the ground point under the mouse through its own camera. There the mouse works like
-		// the right stick, whose aim also leads the camera: it has a dead zone round the player, and it lets go of
-		// the aim once it rests with no button held, so the aim (and the camera) go back to following movement.
+		// A 3D scene view finds the ground point under the mouse through its own camera.
 		const ground = scenes?.aim(aim.x, aim.y);
-		if (ground) {
-			const ox = ground[0] - s[STATE.PLAYER_X];
-			const oy = ground[1] - s[STATE.PLAYER_Y];
-			if (Math.hypot(ox, oy) < MOUSE_DEADZONE) return [0, 0];
-			if (!aim.held && aim.idle > MOUSE_RELEASE) return [0, 0];
-			return [ox, oy];
-		}
+		if (ground)
+			return [ground[0] - s[STATE.PLAYER_X], ground[1] - s[STATE.PLAYER_Y]];
 		const r = canvas.getBoundingClientRect();
 		const wx = s[STATE.CAM_X] + ((aim.x - r.left) / r.width - 0.5) * view.w;
 		const wy = s[STATE.CAM_Y] + ((aim.y - r.top) / r.height - 0.5) * view.h;
