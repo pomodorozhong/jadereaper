@@ -230,15 +230,18 @@ export default {
 			} else if (p.phase === A.RECOVERY) {
 				twist = side * 0.6 * (1 - smooth(0, 1, p.k));
 			} else if (p.phase === A.ROLL) {
-				// Spin about the vertical like a dropped coin, one and a half turns, and settle.
+				// Spin about the vertical like a dropped coin, two whole turns, so it lands facing front as it stood.
 				const t = clamp(p.k / 0.68, 0, 1);
-				twist = side * Math.PI * 3 * smooth(0, 1, t);
+				twist = side * Math.PI * 4 * smooth(0, 1, t);
 				tip = 0.3 * Math.sin(t * Math.PI);
 			} else if (p.phase === A.STUNNED) {
 				rock2 = 0.08 * Math.sin(view.time * 18);
 			}
 			if (p.hitAge < 0.3) tip += 0.35 * (1 - p.hitAge / 0.3);
-			// The roll's spin is exact; everything else eases, so the board has weight.
+			// The roll's spin is exact; everything else eases, so the board has weight. Whole turns left from the
+			// spin are dropped first, so it never unwinds them.
+			if (p.phase !== A.ROLL && my.twist !== undefined)
+				my.twist -= Math.round(my.twist / (2 * Math.PI)) * 2 * Math.PI;
 			my.twist =
 				p.phase === A.ROLL || dt <= 0
 					? p.phase === A.ROLL
