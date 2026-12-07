@@ -4,7 +4,7 @@
 // its parts a few units apart in depth like the layers of a pop-up, so the perspective camera shows them slide over
 // each other as a puppet crosses the room. A card is hinged along its foot: it rocks from side to side as it walks, hinges back to wind up
 // and snaps forward to strike, and folds flat onto the page for its roll. The props are folded white paper,
-// pleated and creased, and they fold down onto the page when they would hide the player.
+// pleated and creased, and they fold down onto the page when the player touches them.
 //
 // pose: x hinge (radians about the card's foot, positive tips its top away from the reader), y hop, z rock
 // (radians in the card's plane), w unused.

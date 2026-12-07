@@ -77,7 +77,7 @@ fn propWorld(v: EnvIn, pos: vec3f, dir: vec3f) -> SheetW {
       d = rotAxis(d, X_AXIS, a);
     }
   }
-  // Turned edge-on, so it hides nothing.
+  // Turned edge-on by the player's touch.
   p = rotY(p, st.x * 1.45);
   d = rotY(d, st.x * 1.45);
   return SheetW(groundAt(v.anchor, 0.0) + p, d);

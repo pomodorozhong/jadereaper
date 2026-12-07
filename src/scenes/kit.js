@@ -1082,6 +1082,22 @@ export function createKit(base, core) {
 		return out;
 	}
 
+	/**
+	 * How much the player touches each prop, 0..1, by distance on the ground from any side: 1 within `reachOf(prop)`
+	 * of its anchor, fading to 0 over the next 10 units.
+	 */
+	function touching(view, reachOf) {
+		const { player, props } = view;
+		const out = new Float32Array(props.length);
+		if (!player) return out;
+		for (const prop of props) {
+			const reach = reachOf(prop);
+			const d = Math.hypot(prop.x - player.x, prop.y - player.y);
+			out[prop.id] = 1 - smooth(reach, reach + 10, d);
+		}
+		return out;
+	}
+
 	const kit = {
 		device,
 		canvas,
@@ -1101,6 +1117,7 @@ export function createKit(base, core) {
 		addPaper,
 		setProps,
 		hiding,
+		touching,
 		frameTargets,
 		PART_BUFFERS,
 		ENV_BUFFERS,

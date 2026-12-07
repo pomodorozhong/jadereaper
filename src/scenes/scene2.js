@@ -8,7 +8,7 @@
 // the page and springs back up for its roll.
 // Attacks: the card hinges back to wind up and snaps forward to strike; the cut is a blade of paper banked on
 // edge; a hit shakes the props round it.
-// Occlusion: a depth buffer, and a prop that would hide the player folds down onto the page.
+// Occlusion: a depth buffer. A prop the player touches folds down onto the page.
 // Ground contact: each sheet's outline thrown onto the page as a crisp shadow.
 
 import { ANIM_PHASE as A, clamp, ease, smooth } from "./kit.js";
@@ -67,10 +67,8 @@ function tree(mesh, p) {
 		);
 }
 
-const sizeOf = (p) =>
-	p.kind === "tree"
-		? { r: 38 * p.size, h: 150 * p.size }
-		: { r: 26 * p.size, h: 24 * p.size };
+// How near the player's feet must come to a prop to touch it: its trunk or rock, plus the player's half width.
+const reachOf = (p) => (p.kind === "tree" ? 7 : 28) * p.size + 14;
 
 export default {
 	id: 2,
@@ -172,15 +170,15 @@ export default {
 					if (Math.hypot(prop.x - p.x, prop.y - p.y) < 170)
 						propState[prop.id * 4 + 1] = 1;
 		}
-		// The page opens: props pop up one after another from the left; one that hides the player folds down.
+		// The page opens: props pop up one after another from the left; one the player touches folds down.
 		view.opened += dt;
-		const hide = kit.hiding(view, sizeOf);
+		const touch = kit.touching(view, reachOf);
 		const [x0, , x1] = view.arena;
 		for (const prop of props) {
 			const at = prop.id * 4;
 			const due =
 				0.15 + 0.7 * clamp((prop.x - x0 + 300) / (x1 - x0 + 600), 0, 1);
-			const want = view.opened < due ? 1 : hide[prop.id] > 0.35 ? 0.96 : 0;
+			const want = view.opened < due ? 1 : touch[prop.id] > 0.35 ? 0.96 : 0;
 			propState[at] =
 				dt > 0 ? ease(propState[at], want, want ? 9 : 6, dt) : propState[at];
 			propState[at + 1] = Math.max(0, propState[at + 1] - dt * 2.5);

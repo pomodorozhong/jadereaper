@@ -8,7 +8,7 @@
 // Attacks: it bows away to wind up and snaps flat-on to strike; the cut is a ribbon whipped through the air.
 // Props: trees are stage flats, rocks are folded tents. A cut through a tree folds it over at a crease, a blow
 // crumples a rock, and both shed shreds. They stay broken until the room is left. Looks only: nothing collides.
-// Occlusion: the depth buffer, and a flat that stands over the player turns edge-on.
+// Occlusion: the depth buffer. A flat the player touches turns edge-on.
 // Ground contact: crisp shadows of every sheet and prop, thrown on the stacked paper of the ground.
 
 import { ANIM_PHASE as A, clamp, ease, smooth } from "./kit.js";
@@ -119,10 +119,8 @@ function rock(mesh, p) {
 	}
 }
 
-const sizeOf = (p) =>
-	p.kind === "tree"
-		? { r: 44 * p.size, h: 140 * p.size }
-		: { r: 20 * p.size, h: 16 * p.size };
+// How near the player's feet must come to a prop to touch it: its trunk or rock, plus the player's half width.
+const reachOf = (p) => (p.kind === "tree" ? 6 : 24) * p.size + 14;
 
 export default {
 	id: 5,
@@ -283,10 +281,10 @@ export default {
 				1 - (1 - next) ** 3 + 0.08 * Math.sin(next * Math.PI * 3) * (1 - next);
 			propState[id * 4 + 1] = Math.max(fold, 1e-3);
 		}
-		const hide = kit.hiding(view, sizeOf);
+		const touch = kit.touching(view, reachOf);
 		for (const prop of props) {
 			const at = prop.id * 4;
-			const want = hide[prop.id] > 0.3 && !view.broken.has(prop.id) ? 1 : 0;
+			const want = touch[prop.id] > 0.3 && !view.broken.has(prop.id) ? 1 : 0;
 			if (dt > 0) propState[at] = ease(propState[at], want, want ? 10 : 5, dt);
 			propState[at + 3] = Math.max(0, propState[at + 3] - dt * 2.5);
 		}

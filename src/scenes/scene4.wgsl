@@ -9,7 +9,7 @@
 //
 // pose: x lean (radians, in the card's plane), y hop height, z stretch - 1, w unused.
 // S.tune: x the stretch that undoes the camera's pitch, y waist height of a slash, z size of the board's squares.
-// S.props[i]: x duck (0 standing, 1 pressed down so the player shows), y shake.
+// S.props[i]: x duck (0 standing, 1 pressed down by the player's touch), y shake.
 
 const EDGES = 1u;
 const THICK = 1.2;

@@ -7,7 +7,7 @@
 // Movement: playing pieces. A walk is a row of small lifts, each set down with a squash; a roll is one long
 // flat slide with the piece tipped over.
 // Attacks: the piece rears back and slams forward; the cut sweeps over the board and follows its steps.
-// Occlusion: a prop that stands over the player is pressed down into the board until the player has passed.
+// Occlusion: a depth buffer. A prop the player touches is pressed down into the board until the player moves off.
 // Ground contact: a base ring under every puppet, and crisp silhouette shadows of puppets and props that climb
 // the board's levels.
 
@@ -62,10 +62,8 @@ function rock(mesh, p) {
 	mesh.rock(0, 0, 26 * s, 26 * s, rand, [0.72, 0.69, 0.63], 0, 5, 2);
 }
 
-const sizeOf = (p) =>
-	p.kind === "tree"
-		? { r: 40 * p.size, h: 130 * p.size }
-		: { r: 26 * p.size, h: 24 * p.size };
+// How near the player's feet must come to a prop to touch it: its base or rock, plus the player's half width.
+const reachOf = (p) => 26 * p.size + 10;
 
 export default {
 	id: 4,
@@ -171,11 +169,11 @@ export default {
 					if (Math.hypot(prop.x - p.x, prop.y - p.y) < 170)
 						propState[prop.id * 4 + 1] = 1;
 		}
-		// A prop over the player is pressed down, and springs back when the player has passed.
-		const hide = kit.hiding(view, sizeOf);
+		// A prop the player touches is pressed down, and springs back when the player moves off.
+		const touch = kit.touching(view, reachOf);
 		for (const prop of props) {
 			const at = prop.id * 4;
-			const want = hide[prop.id] > 0.3 ? 1 : 0;
+			const want = touch[prop.id] > 0.3 ? 1 : 0;
 			if (dt > 0) propState[at] = ease(propState[at], want, want ? 14 : 7, dt);
 			propState[at + 1] = Math.max(0, propState[at + 1] - dt * 2.5);
 		}
