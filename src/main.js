@@ -658,11 +658,31 @@ async function boot() {
 	function aimOffset(aim, s, view) {
 		if (!aim) return [0, 0];
 		if (aim.kind === "stick") return [aim.x * 200, aim.y * 200];
+		// A 3D scene view finds the ground point under the mouse through its own camera.
+		const ground = scenes?.aim(aim.x, aim.y);
+		if (ground)
+			return [ground[0] - s[STATE.PLAYER_X], ground[1] - s[STATE.PLAYER_Y]];
 		const r = canvas.getBoundingClientRect();
 		const wx = s[STATE.CAM_X] + ((aim.x - r.left) / r.width - 0.5) * view.w;
 		const wy = s[STATE.CAM_Y] + ((aim.y - r.top) / r.height - 0.5) * view.h;
 		return [wx - s[STATE.PLAYER_X], wy - s[STATE.PLAYER_Y]];
 	}
+
+	// ?scene=1 to ?scene=5 draw the same game as a 3D world (#71, src/scenes/). Without it this stays null,
+	// nothing of it is loaded and nothing changes. The galleries keep the flat view. Until the module has loaded
+	// the flat renderer draws.
+	let scenes = null;
+	if (params.has("scene") && !gallery && !fx && !sounds)
+		import("./scenes/index.js")
+			.then(({ createScenes, sceneNumber }) => {
+				scenes = createScenes({
+					n: sceneNumber(params.get("scene")),
+					renderer,
+					core,
+					canvas,
+				});
+			})
+			.catch((err) => console.error("the 3D scene views could not load", err));
 
 	let last = performance.now();
 	/** The view of the latest frame, in world units. */
@@ -674,8 +694,11 @@ async function boot() {
 		const s = readState();
 		const r = canvas.getBoundingClientRect();
 		// Lift the number from the ground point to about chest height.
-		const sx = r.left + ((x - s[STATE.CAM_X]) / lastView.w + 0.5) * r.width;
+		const at = scenes?.place(x, y, 36);
+		const sx =
+			at?.[0] ?? r.left + ((x - s[STATE.CAM_X]) / lastView.w + 0.5) * r.width;
 		const sy =
+			at?.[1] ??
 			r.top + ((y - 36 - s[STATE.CAM_Y]) / lastView.h + 0.5) * r.height;
 		if (type === EVENT.HIT) ui.damage(sx, sy, value);
 		else ui.reaction(sx, sy, REACTIONS[value] ?? "");
@@ -783,13 +806,15 @@ async function boot() {
 			}
 		}
 
-		renderer.draw(
-			core.memory.buffer,
-			core.jr_instances_ptr(),
-			core.jr_instance_count(),
-			s[STATE.CAM_X],
-			s[STATE.CAM_Y],
-		);
+		scenes?.advance(s, step);
+		if (!scenes?.draw(s))
+			renderer.draw(
+				core.memory.buffer,
+				core.jr_instances_ptr(),
+				core.jr_instance_count(),
+				s[STATE.CAM_X],
+				s[STATE.CAM_Y],
+			);
 		requestAnimationFrame(frame);
 	}
 	requestAnimationFrame(frame);
@@ -799,6 +824,9 @@ async function boot() {
 		core,
 		state: () => Array.from(readState()),
 		anims: readAnims,
+		get scenes() {
+			return scenes;
+		},
 		get mode() {
 			return mode;
 		},
