@@ -10,6 +10,8 @@
 // takes clicks at its own place, and loads each 3D scene view (?scene=1 to ?scene=5, #71), draws it behind the title
 // screen and in a run, and cycles to the next with V. Then it opens the Lightbox and checks that it loads cleanly.
 //
+// A lost GPU device fails it too: the game cannot draw again after one, and says nothing on its own.
+//
 // JR_BROWSER_CHANNEL=chromium runs the full browser in place of the headless shell, for a machine where the shell
 // has no WebGPU (Windows).
 
@@ -30,7 +32,9 @@ const server = await serve(0);
 const url = `http://localhost:${server.address().port}/`;
 const channel = process.env.JR_BROWSER_CHANNEL || undefined;
 const browser = await chromium.launch({
-	args: ["--enable-unsafe-webgpu"],
+	// With its default software compositing the headless browser cannot show a WebGPU canvas: the first frame it
+	// presents loses the device. ANGLE on SwiftShader composites it, on a machine with a GPU or without (CI).
+	args: ["--enable-unsafe-webgpu", "--use-angle=swiftshader"],
 	channel,
 });
 const problems = [];
@@ -40,6 +44,18 @@ let inGame = true;
 
 try {
 	const page = await browser.newPage();
+	await page.addInitScript(() => {
+		if (!globalThis.GPUAdapter) return;
+		const requestDevice = GPUAdapter.prototype.requestDevice;
+		GPUAdapter.prototype.requestDevice = async function (...args) {
+			const device = await requestDevice.apply(this, args);
+			device.lost.then((info) => {
+				if (info.reason !== "destroyed")
+					console.error(`GPU device lost: ${info.message}`);
+			});
+			return device;
+		};
+	});
 	page.on("console", (msg) => {
 		if (channel && msg.location().url?.endsWith("/favicon.ico")) return;
 		if (msg.type() === "error") consoleErrors.push(msg.text());
