@@ -6,7 +6,7 @@
 // top of the shared kit (kit.js, kit.wgsl, mesh.js), so deleting a view's two files and its entry in COUNT below
 // removes it.
 
-import { createKit, smooth, toGround, toScreen } from "./kit.js";
+import { createKit, ease, smooth, toGround, toScreen } from "./kit.js";
 
 /** How many views there are: scene1.js to sceneN.js. */
 export const COUNT = 5;
@@ -20,6 +20,9 @@ const CULL_PAD = 1600;
  */
 const EDGE_START = 0.9;
 const EDGE_FULL = 0.98;
+/** How fast the lead grows while the mouse is at the edge, and shrinks once it leaves (per second, eased). */
+const EDGE_OUT = 1.2;
+const EDGE_BACK = 2.5;
 
 /** The view number a ?scene value asks for, 1..COUNT (anything else is 1). */
 export function sceneNumber(value) {
@@ -115,11 +118,11 @@ export function createScenes({ n, renderer, core, canvas }) {
 	}
 
 	/**
-	 * Where the camera leads (`jr_set_cam_lead`): towards a mouse at the screen's edge, as a ground direction from
-	 * the screen's middle whose length is the share of the full lead; nothing anywhere else, or for the stick.
+	 * Where a mouse at the screen's edge asks the camera to lead: a ground direction from the screen's middle
+	 * whose length is the share of the full lead; nothing anywhere else, or for the stick.
 	 * @param aim the input's aim (src/input.js)
 	 */
-	function edgeLead(aim) {
+	function edgeTarget(aim) {
 		if (aim?.kind !== "mouse" || !view?.camera) return [0, 0];
 		const r = canvas.getBoundingClientRect();
 		const nx = ((aim.x - r.left) / r.width) * 2 - 1;
@@ -137,6 +140,21 @@ export function createScenes({ n, renderer, core, canvas }) {
 		const dy = at[1] - mid[1];
 		const len = Math.hypot(dx, dy) || 1;
 		return [(dx / len) * k, (dy / len) * k];
+	}
+
+	let lead = [0, 0];
+	/**
+	 * Where the camera leads (`jr_set_cam_lead`) this frame: eased towards `edgeTarget`, slowly out so the camera
+	 * glides towards the edge, and a little faster back to the player.
+	 * @param aim the input's aim, or null in menus
+	 * @param dt the frame's time in seconds
+	 */
+	function edgeLead(aim, dt) {
+		const [tx, ty] = edgeTarget(aim);
+		const rate =
+			Math.hypot(tx, ty) >= Math.hypot(...lead) ? EDGE_OUT : EDGE_BACK;
+		lead = [ease(lead[0], tx, rate, dt), ease(lead[1], ty, rate, dt)];
+		return lead;
 	}
 
 	/** Where on the page (client coordinates) the point `up` above ground point (x, y) shows, or null. */

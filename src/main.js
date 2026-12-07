@@ -740,11 +740,11 @@ async function boot() {
 			const [ax, ay] = aimOffset(pad.aim, readState(), view);
 			core.jr_input(pad.mx, pad.my, ax, ay, pad.buttons);
 			// A 3D scene view does not lead the camera towards the aim, only towards a mouse at the screen's edge.
-			if (scenes) core.jr_set_cam_lead(...scenes.edgeLead(pad.aim), 1);
+			if (scenes) core.jr_set_cam_lead(...scenes.edgeLead(pad.aim, step), 1);
 			core.jr_update(step);
 		} else {
 			core.jr_input(0, 0, 0, 0, 0);
-			if (scenes) core.jr_set_cam_lead(0, 0, 1);
+			if (scenes) core.jr_set_cam_lead(...scenes.edgeLead(null, step), 1);
 			core.jr_update(step);
 		}
 
