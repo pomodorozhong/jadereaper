@@ -49,6 +49,8 @@ export function createInput({ onKey, canvas }) {
 	// Where the aim comes from: the mouse (a screen point) or the right stick (a direction).
 	let aim = { kind: "mouse", x: 0, y: 0 };
 	let mouse = null;
+	let mouseAt = 0; // when the mouse last moved or was pressed (performance.now())
+	let mouseHeld = 0; // the mouse buttons held down
 
 	const press = (bit) => {
 		actionKeys |= bit;
@@ -94,14 +96,18 @@ export function createInput({ onKey, canvas }) {
 	if (canvas) {
 		canvas.addEventListener("pointermove", (e) => {
 			mouse = [e.clientX, e.clientY];
+			mouseAt = performance.now();
 			aim = { kind: "mouse" };
 		});
 		canvas.addEventListener("pointerdown", (e) => {
 			mouse = [e.clientX, e.clientY];
+			mouseAt = performance.now();
+			mouseHeld = e.buttons;
 			aim = { kind: "mouse" };
 			if (e.button in MOUSE_BUTTONS) press(MOUSE_BUTTONS[e.button]);
 		});
 		window.addEventListener("pointerup", (e) => {
+			mouseHeld = e.buttons;
 			if (e.button in MOUSE_BUTTONS) release(MOUSE_BUTTONS[e.button]);
 		});
 		canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -220,7 +226,14 @@ export function createInput({ onKey, canvas }) {
 		out.aim =
 			aim.kind === "mouse"
 				? mouse
-					? { kind: "mouse", x: mouse[0], y: mouse[1] }
+					? {
+							kind: "mouse",
+							x: mouse[0],
+							y: mouse[1],
+							// Seconds since the mouse last moved or was pressed, and whether a button is held.
+							idle: (performance.now() - mouseAt) / 1000,
+							held: mouseHeld !== 0,
+						}
 					: null
 				: aim;
 		return out;
