@@ -268,6 +268,21 @@ pub extern "C" fn jr_set_cull(pad: f32) {
     };
 }
 
+/// Lead the camera along (x, y) in place of the aim, for a 3D scene view: a direction whose length, at most 1,
+/// is the share of the full lead. `on` 0 goes back to leading towards the aim, as the normal game does. Drawing
+/// only.
+#[no_mangle]
+pub extern "C" fn jr_set_cam_lead(x: f32, y: f32, on: u32) {
+    let len = (x * x + y * y).sqrt();
+    g().cam_lead = if on == 0 || !len.is_finite() {
+        None
+    } else if len > 1.0 {
+        Some((x / len, y / len))
+    } else {
+        Some((x, y))
+    };
+}
+
 #[no_mangle]
 pub extern "C" fn jr_state_ptr() -> *const f32 {
     g().state.as_ptr()

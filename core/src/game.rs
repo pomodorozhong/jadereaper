@@ -328,6 +328,10 @@ pub struct Game {
     /// Extra world units kept round the view when culling, for a 3D scene view that sees further than the flat
     /// camera (`jr_set_cull`). 0 in the normal game. Drawing only.
     pub cull: f32,
+    /// Where the camera leads, set by a 3D scene view in place of the aim (`jr_set_cam_lead`): a direction whose
+    /// length (0..1) is the share of the full lead. `None` in the normal game, where the camera leads towards the
+    /// aim. Drawing only.
+    pub cam_lead: Option<(f32, f32)>,
     /// Each character's animation state, for the renderer (layout in `anim.rs`).
     pub anims: Vec<crate::anim::Anim>,
     pub events: Vec<[f32; 4]>,
@@ -424,6 +428,7 @@ impl Game {
             notes: Vec::with_capacity(MAX_INST),
             note: None,
             cull: 0.0,
+            cam_lead: None,
             anims: Vec::with_capacity(MAX_ENEMIES + 1),
             events: Vec::with_capacity(256),
             state: [0.0; STATE_FLOATS],
@@ -478,13 +483,14 @@ impl Game {
         self.write_state();
     }
 
-    /// The camera leads towards the aim, keeps a focus point (a boss) in view by widening, stays inside the
+    /// The camera leads towards the aim (or `cam_lead`), keeps a focus point (a boss) in view by widening, stays inside the
     /// arena, and shakes after big hits unless motion is reduced.
     fn move_camera(&mut self, dt: f32) {
         let p = &self.player;
         let short = 2.0 * self.view_w.min(self.view_h);
         let lead = CAM_LEAD * short;
-        let (mut tx, mut ty) = (p.x + p.aim.0 * lead, p.y - 30.0 + p.aim.1 * lead);
+        let (lx, ly) = self.cam_lead.unwrap_or(p.aim);
+        let (mut tx, mut ty) = (p.x + lx * lead, p.y - 30.0 + ly * lead);
         let mut zoom = 1.0;
         if let Some((fx, fy)) = self.focus {
             // Centre between the player and the focus, and widen until both fit with a margin.
