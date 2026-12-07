@@ -279,13 +279,8 @@ export async function createRenderer(canvas) {
 		return view;
 	}
 
-	/**
-	 * Draw one frame.
-	 * @param {ArrayBuffer} memory wasm linear memory
-	 * @param {number} ptr byte offset of the instance array
-	 * @param {number} count number of instances
-	 */
-	function draw(memory, ptr, count, camX, camY) {
+	/** Write the shader's Globals. `px` is world units per device pixel (the 3D scene views pass their own). */
+	function writeGlobals(camX, camY, px = view.px) {
 		// The shader's Globals: view, cam, res, shadow offset, px, margin, shadow darkness, thickness, depth fade,
 		// distance, tone and curve, then the touch marks' shape.
 		globals.set([
@@ -297,7 +292,7 @@ export async function createRenderer(canvas) {
 			canvas.height,
 			LOOK.shadowX,
 			LOOK.shadowY,
-			view.px,
+			px,
 			LOOK.margin,
 			LOOK.shadowAlpha,
 			Math.max(0, LOOK.thickness),
@@ -315,6 +310,16 @@ export async function createRenderer(canvas) {
 			0,
 		]);
 		device.queue.writeBuffer(globalsBuf, 0, globals);
+	}
+
+	/**
+	 * Draw one frame.
+	 * @param {ArrayBuffer} memory wasm linear memory
+	 * @param {number} ptr byte offset of the instance array
+	 * @param {number} count number of instances
+	 */
+	function draw(memory, ptr, count, camX, camY) {
+		writeGlobals(camX, camY);
 		const n = Math.min(count, MAX_INSTANCES);
 		if (n > 0)
 			device.queue.writeBuffer(instBuf, 0, memory, ptr, n * INSTANCE_BYTES);
@@ -355,5 +360,20 @@ export async function createRenderer(canvas) {
 		touch = { ...COMIC.numbers, ...numbers };
 	}
 
-	return { resize, draw, device, rebake, setTouch };
+	// What a 3D scene view (src/scenes/, #71) needs to draw the same paper parts with its own pipelines.
+	const scene = {
+		device,
+		ctx,
+		format,
+		canvas,
+		code,
+		bindLayout,
+		view,
+		writeGlobals,
+		get bindGroup() {
+			return bindGroup;
+		},
+	};
+
+	return { resize, draw, device, rebake, setTouch, scene };
 }

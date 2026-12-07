@@ -33,6 +33,31 @@ fn leads_towards_the_aim() {
 }
 
 #[test]
+fn a_set_lead_replaces_the_aim() {
+    let mut g = game();
+    g.cam_lead = Some((0.0, 0.0));
+    settle(
+        &mut g,
+        Input {
+            ax: 200.0,
+            ..Input::default()
+        },
+    );
+    let still = g.cam.0 - g.player.x;
+    assert!(still.abs() < 1.0, "lead with no set lead {still}");
+    g.cam_lead = Some((-1.0, 0.0));
+    settle(
+        &mut g,
+        Input {
+            ax: 200.0,
+            ..Input::default()
+        },
+    );
+    let lead = g.cam.0 - g.player.x;
+    assert!(lead < -50.0 && lead > -90.0, "lead {lead}");
+}
+
+#[test]
 fn stays_inside_the_arena() {
     let mut g = game();
     g.arena = Some([-300.0, -300.0, 300.0, 300.0]);

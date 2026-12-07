@@ -7,13 +7,23 @@
 // runner, which has no GPU but gets a software adapter from Chromium. Without
 // WebGPU, it checks that the "Cannot start" screen shows the WebGPU reason.
 // With WebGPU it then opens the sound gallery (?sounds), adds a voice to a sound, and checks that every button there
-// takes clicks at its own place. Then it opens the Lightbox and checks that it loads cleanly.
+// takes clicks at its own place, and loads each 3D scene view (?scene=1 to ?scene=5, #71), draws it behind the title
+// screen and in a run, and cycles to the next with V. Then it opens the Lightbox and checks that it loads cleanly.
+//
+// A lost GPU device fails it too: the game cannot draw again after one, and says nothing on its own.
+//
+// JR_BROWSER_CHANNEL=chromium runs the full browser in place of the headless shell, for a machine where the shell
+// has no WebGPU (Windows).
 
 import { chromium } from "playwright";
+import { COUNT as SCENES } from "../src/scenes/index.js";
 import { isLocalOnly, missingWasm, serve } from "./serve.mjs";
 
 const PLAY_MS = 3000;
 const TIMEOUT_MS = 20000;
+// A 3D scene view compiles its shader on the software adapter of a runner with no GPU, which takes about 5 s on a
+// fast machine and several times that on a CI runner.
+const SCENE_TIMEOUT_MS = 120000;
 
 const missing = missingWasm();
 if (missing) {
@@ -23,7 +33,19 @@ if (missing) {
 
 const server = await serve(0);
 const url = `http://localhost:${server.address().port}/`;
-const browser = await chromium.launch({ args: ["--enable-unsafe-webgpu"] });
+const channel = process.env.JR_BROWSER_CHANNEL || undefined;
+const browser = await chromium.launch({
+	// With its default software compositing the headless browser cannot show a WebGPU canvas: presenting a frame
+	// drops the GPU device. It needs ANGLE on SwiftShader to composite, and on Linux (CI) also Vulkan on SwiftShader
+	// for the canvas's shared images. These work with a GPU or without.
+	args: [
+		"--enable-unsafe-webgpu",
+		"--use-angle=swiftshader",
+		"--enable-features=Vulkan",
+		"--use-vulkan=swiftshader",
+	],
+	channel,
+});
 const problems = [];
 let consoleErrors = [];
 let outcome;
@@ -31,7 +53,21 @@ let inGame = true;
 
 try {
 	const page = await browser.newPage();
+	await page.addInitScript(() => {
+		if (!globalThis.GPUAdapter) return;
+		const requestDevice = GPUAdapter.prototype.requestDevice;
+		GPUAdapter.prototype.requestDevice = async function (...args) {
+			const device = await requestDevice.apply(this, args);
+			globalThis.smokeDevice ??= device;
+			device.lost.then((info) => {
+				if (info.reason !== "destroyed")
+					console.error(`GPU device lost: ${info.message}`);
+			});
+			return device;
+		};
+	});
 	page.on("console", (msg) => {
+		if (channel && msg.location().url?.endsWith("/favicon.ico")) return;
 		if (msg.type() === "error") consoleErrors.push(msg.text());
 	});
 	page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
@@ -39,6 +75,8 @@ try {
 		problems.push(`request failed: ${req.url()} (${req.failure()?.errorText})`),
 	);
 	page.on("response", (res) => {
+		// The full browser asks for a favicon on its own; the headless shell does not.
+		if (channel && res.url().endsWith("/favicon.ico")) return;
 		if (res.status() >= 400)
 			problems.push(`HTTP ${res.status()}: ${res.url()}`);
 		// These are served locally but not published, so the game would 404 on them on Pages.
@@ -103,7 +141,26 @@ try {
 				`bad animation state for the player: ${JSON.stringify(player)}`,
 			);
 		}
-		outcome = `WebGPU available; played ${PLAY_MS / 1000} s of a run`;
+		const adapter = await page.evaluate(async () => {
+			const a = await navigator.gpu.requestAdapter();
+			return a ? `${a.info.vendor} ${a.info.architecture}` : "none";
+		});
+		// A device whose canvas cannot be shown can stop working without reporting itself lost; ask it for work.
+		const gpuError = await page.evaluate(async () => {
+			const code =
+				"@vertex fn v() -> @builtin(position) vec4f { return vec4f(0); }";
+			try {
+				await globalThis.smokeDevice
+					.createShaderModule({ code })
+					.getCompilationInfo();
+				return "";
+			} catch (err) {
+				return err.message;
+			}
+		});
+		if (gpuError)
+			problems.push(`the game's GPU device stopped working: ${gpuError}`);
+		outcome = `WebGPU available (${adapter}); played ${PLAY_MS / 1000} s of a run`;
 
 		// The sound gallery: a button that another element covers can't be clicked, which once froze the page.
 		await page.goto(`${url}?sounds`);
@@ -133,6 +190,53 @@ try {
 				`?sounds: buttons covered by something else: ${covered.join(", ")}`,
 			);
 		else outcome += "; ?sounds buttons take clicks";
+
+		// The 3D scene views: each loads its shader, draws behind the title screen and in a run, and V goes on to
+		// the next. A shader that does not compile, or a draw the GPU rejects, is a console error.
+		for (let n = 1; n <= SCENES; n++) {
+			const before = consoleErrors.length + problems.length;
+			await page.goto(`${url}?scene=${n}`);
+			await page
+				.locator("#title:not([hidden])")
+				.waitFor({ timeout: TIMEOUT_MS });
+			await page.waitForFunction(
+				(want) => window.jadereaper?.scenes?.view?.spec.id === want,
+				n,
+				{ timeout: SCENE_TIMEOUT_MS },
+			);
+			await page.locator('#title [data-action="start"]').click();
+			await page
+				.locator("#skillpick")
+				.waitFor({ state: "visible", timeout: TIMEOUT_MS });
+			await page.waitForTimeout(400);
+			// The skills of the last run are already picked; clicking them again would take them out.
+			const begin = page.locator("#pickBegin");
+			if ((await begin.getAttribute("aria-disabled")) === "true")
+				for (let i = 0; i < 3; i++)
+					await page.locator("#skillCards .card").nth(i).click();
+			await begin.click();
+			await page
+				.locator("#levelup")
+				.waitFor({ state: "visible", timeout: TIMEOUT_MS });
+			await page.waitForTimeout(400);
+			await page.locator("#cards .card").first().click();
+			await page.waitForTimeout(800);
+			const drawn = await page.evaluate(
+				() => window.jadereaper.scenes.view?.camera != null,
+			);
+			if (!drawn) problems.push(`?scene=${n}: the view did not draw`);
+			if (n === SCENES) {
+				await page.keyboard.press("KeyV");
+				await page.waitForFunction(
+					() => window.jadereaper.scenes.view?.spec.id === 1,
+					null,
+					{ timeout: SCENE_TIMEOUT_MS },
+				);
+			}
+			if (consoleErrors.length + problems.length > before)
+				problems.push(`?scene=${n} had the problems listed here`);
+		}
+		outcome += `; ?scene=1 to ${SCENES} load and draw`;
 	}
 
 	inGame = false;

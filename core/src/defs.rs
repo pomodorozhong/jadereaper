@@ -86,6 +86,25 @@ pub fn orient(p: [f32; 3], turn: f32, lean: f32) -> (f32, f32, f32) {
 }
 pub const MAX_INST: usize = 4096;
 
+/// Where an instance stands in the world, one per instance and in the same order, for the 3D scene views (#71).
+/// The flat renderer never reads it. `NOTE_FLOATS` floats: the ground point under it (x, y), what it is (an
+/// `N_*` id), and the animation record of the puppet it belongs to plus one (0 for none). With the instance's
+/// own centre and `depth`, a view can tell how high above its ground point a sheet's centre is
+/// (`gy - y + depth * PITCH`) and so place it in 3D however it likes.
+pub type Note = [f32; NOTE_FLOATS];
+pub const NOTE_FLOATS: usize = 4;
+/// Not marked by the caller: the ground point is the bottom of the instance's quad. The view lays flat parts and
+/// sheets lying on their backs on the ground at their centre, and stands the rest on that point.
+pub const N_AUTO: f32 = 0.0;
+/// A part of a puppet standing on the ground point.
+pub const N_PUPPET: f32 = 1.0;
+/// A loose thing above the ground point: a shot, a bead, a status mark.
+pub const N_LOOSE: f32 = 2.0;
+/// A flying piece of paper; its height is the instance's lift.
+pub const N_PAPER: f32 = 3.0;
+/// A comic hit effect, drawn over everything at its height above the ground point.
+pub const N_OVERLAY: f32 = 4.0;
+
 /// Part ids run below this. The instance's part is `id + PART_SLOTS * pose`, so the renderer can pick each
 /// pose's image of a traced part while the shader still finds the shape from `part % PART_SLOTS`.
 pub const PART_SLOTS: f32 = 64.0;

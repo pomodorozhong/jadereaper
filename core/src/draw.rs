@@ -71,10 +71,12 @@ impl Game {
             return;
         }
         // Cull what the camera cannot see.
-        let m = hw.abs().max(hh) + 24.0 + sheet.lift.abs();
+        let m = hw.abs().max(hh) + 24.0 + sheet.lift.abs() + self.cull;
         if (x - self.cam.0).abs() > self.view_w + m || (y - self.cam.1).abs() > self.view_h + m {
             return;
         }
+        let (gx, gy, kind, who) = self.note.unwrap_or((x, y + hh, N_AUTO, 0.0));
+        self.notes.push([gx, gy, kind, who]);
         let part = part + PART_SLOTS * self.boil_pose(seed) as f32;
         self.inst.push(Inst {
             x,
@@ -93,6 +95,21 @@ impl Game {
             depth,
             reach,
         });
+    }
+
+    /// Draw with a note for the 3D scene views: everything `draw` puts stands on the ground point `(gx, gy)` as
+    /// an `N_*` kind, and belongs to the puppet with animation record `who - 1` (0 for none).
+    pub(crate) fn noted(
+        &mut self,
+        gx: f32,
+        gy: f32,
+        kind: f32,
+        who: f32,
+        draw: impl FnOnce(&mut Self),
+    ) {
+        let before = self.note.replace((gx, gy, kind, who));
+        draw(self);
+        self.note = before;
     }
 
     /// Spin every puppet in 3D (the ?debug toggle), to show the sheets turn, lean, lift and bend.
@@ -178,6 +195,7 @@ impl Game {
 
     pub(crate) fn build(&mut self) {
         self.inst.clear();
+        self.notes.clear();
         self.turn_round();
         self.draw_ground();
         self.draw_walls();
@@ -351,6 +369,7 @@ impl Game {
             let h = self.hazards[i];
             if h.band == 0.0 {
                 let wob = (self.anim * 9.0 + h.x * 0.05).sin() * 0.15;
+                self.note = Some((h.x, h.y, N_LOOSE, 0.0));
                 self.put(
                     h.x,
                     h.y - 22.0,
@@ -368,6 +387,7 @@ impl Game {
         for i in 0..self.shots.len() {
             let s = &self.shots[i];
             let (x, y, rot) = (s.x, s.y, s.vy.atan2(s.vx) + TAU * 0.25);
+            self.note = Some((x, y, N_LOOSE, 0.0));
             self.put(
                 x,
                 y - 24.0,
@@ -382,6 +402,7 @@ impl Game {
         }
         for k in 0..crate::skills::ORBIT_BEADS {
             if let Some((x, y)) = self.bead_pos(k) {
+                self.note = Some((x, y, N_LOOSE, 0.0));
                 self.put(
                     x,
                     y - 24.0,
@@ -395,6 +416,7 @@ impl Game {
                 );
             }
         }
+        self.note = None;
         for i in 0..self.fx.len() {
             if self.fx[i].top {
                 self.draw_fx(i);
@@ -573,7 +595,9 @@ impl Game {
                 lift: f.z,
                 bend: 0.0,
             };
-            self.put_sheet(x, y, hw, hh, rot, part, 0.0, seed, c, sheet, (0.0, 0.0));
+            self.noted(x, y, N_PAPER, 0.0, |g| {
+                g.put_sheet(x, y, hw, hh, rot, part, 0.0, seed, c, sheet, (0.0, 0.0))
+            });
         } else {
             self.put(x, y, hw, hh, rot, part, 0.0, seed, c);
         }
@@ -582,10 +606,11 @@ impl Game {
     /// Sparse ink strokes and stones so movement reads against the paper.
     fn draw_ground(&mut self) {
         const G: f32 = 170.0;
-        let x0 = ((self.cam.0 - self.view_w) / G).floor() as i32;
-        let x1 = ((self.cam.0 + self.view_w) / G).floor() as i32;
-        let y0 = ((self.cam.1 - self.view_h) / G).floor() as i32;
-        let y1 = ((self.cam.1 + self.view_h) / G).floor() as i32;
+        let (vw, vh) = (self.view_w + self.cull, self.view_h + self.cull);
+        let x0 = ((self.cam.0 - vw) / G).floor() as i32;
+        let x1 = ((self.cam.0 + vw) / G).floor() as i32;
+        let y0 = ((self.cam.1 - vh) / G).floor() as i32;
+        let y1 = ((self.cam.1 + vh) / G).floor() as i32;
         for cy in y0..=y1 {
             for cx in x0..=x1 {
                 let h = hash2(cx, cy);
@@ -752,6 +777,7 @@ impl Game {
             0.0,
             [INK[0], INK[1], INK[2], 0.2],
         );
+        self.note = Some((c.x, c.y, N_PUPPET, 0.0));
         self.draw_rig(
             rig,
             p3,
@@ -772,6 +798,7 @@ impl Game {
                 sheet: Sheet::FLAT,
             },
         );
+        self.note = None;
     }
 
     fn draw_enemy(&mut self, i: usize) {
@@ -840,6 +867,7 @@ impl Game {
         } else {
             None
         };
+        self.note = Some((e.x, e.y, N_PUPPET, 2.0 + i as f32));
         self.draw_rig(
             rig,
             p3,
@@ -879,7 +907,9 @@ impl Game {
                 );
             }
         }
+        self.note = Some((e.x, e.y, N_LOOSE, 2.0 + i as f32));
         self.draw_status(&e, rig.height() * s);
+        self.note = None;
     }
 
     /// Element marks on an enemy `top` units tall: flames, chill dots, an ice wash, star marks.
@@ -1025,6 +1055,7 @@ impl Game {
             0.0,
             shadow,
         );
+        self.note = Some((px, py, N_PUPPET, 1.0));
         self.draw_rig(
             &RIGS[RG_PLAYER],
             p3,
@@ -1044,5 +1075,6 @@ impl Game {
                 },
             },
         );
+        self.note = None;
     }
 }

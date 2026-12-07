@@ -157,6 +157,7 @@ impl Game {
     /// Draw the gallery: each rig scaled to fit its row, standing on a shadow in each pose's cell.
     pub(crate) fn build_gallery(&mut self) {
         self.inst.clear();
+        self.notes.clear();
         self.cam = (0.0, 0.0);
         self.zoom = 1.0;
         let (vw, vh) = (self.view_w, self.view_h);
