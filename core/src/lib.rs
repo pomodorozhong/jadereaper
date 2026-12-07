@@ -59,7 +59,9 @@ pub extern "C" fn jr_reset(seed: u32) {
         g().spin_tune,
     );
     let comic = g().comic_tune;
+    let cull = g().cull;
     *g() = Game::new(seed);
+    g().cull = cull;
     g().set_view(w, h);
     g().set_boil(fps, poses);
     g().draw_scale = scale;
@@ -249,6 +251,23 @@ pub extern "C" fn jr_instance_count() -> u32 {
     g().inst.len() as u32
 }
 
+/// One note per instance, in the same order, for the 3D scene views: `defs::NOTE_FLOATS` floats each (`Note`).
+#[no_mangle]
+pub extern "C" fn jr_notes_ptr() -> *const f32 {
+    g().notes.as_ptr() as *const f32
+}
+
+/// Keep `pad` more world units round the view when culling, for a 3D scene view that sees further than the flat
+/// camera. 0 is the normal game. Drawing only.
+#[no_mangle]
+pub extern "C" fn jr_set_cull(pad: f32) {
+    g().cull = if pad.is_finite() {
+        pad.clamp(0.0, 4000.0)
+    } else {
+        0.0
+    };
+}
+
 #[no_mangle]
 pub extern "C" fn jr_state_ptr() -> *const f32 {
     g().state.as_ptr()
@@ -354,6 +373,48 @@ mod tests {
         game.set_boil(4.0, 1);
         game.update(1.0 / 60.0);
         assert!(poses(&game).iter().all(|&p| p == 0));
+    }
+
+    /// The 3D scene views (#71) read one note per instance, and widen the culling; neither may change the run.
+    #[test]
+    fn every_instance_has_a_note_and_the_cull_pad_changes_only_the_drawing() {
+        let run = |cull: f32| {
+            let mut game = Game::new(21);
+            game.set_view(640.0, 360.0);
+            game.cull = cull;
+            game.running = true;
+            game.enter_room(0);
+            let mut bot = bot::Bot::default();
+            for _ in 0..(60 * 20) {
+                game.input = bot.input(&game);
+                game.update(1.0 / 60.0);
+                assert_eq!(game.notes.len(), game.inst.len());
+                if game.choosing {
+                    game.choose(0);
+                }
+            }
+            game
+        };
+        let (flat, wide) = (run(0.0), run(1500.0));
+        assert_eq!(flat.state_hash(), wide.state_hash());
+        assert!(wide.inst.len() >= flat.inst.len());
+        // The player's parts stand on the player's ground point and name its animation record.
+        let p = &flat.player;
+        let mine = flat
+            .notes
+            .iter()
+            .filter(|n| n[2] == N_PUPPET && n[3] == 1.0)
+            .collect::<Vec<_>>();
+        assert!(!mine.is_empty());
+        assert!(mine.iter().all(|n| n[0] == p.x && n[1] == p.y));
+        // An unmarked instance's ground point is the bottom of its quad.
+        let (i, n) = flat
+            .inst
+            .iter()
+            .zip(&flat.notes)
+            .find(|(_, n)| n[2] == N_AUTO)
+            .unwrap();
+        assert_eq!((n[0], n[1]), (i.x, i.y + i.hh));
     }
 
     #[test]

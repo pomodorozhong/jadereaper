@@ -275,10 +275,12 @@ impl Game {
             let turn = t.jitter * (vary(c.seed, k, 1.0) - 0.5);
             let r = c.size * (1.0 - t.shrink * k as f32).max(0.3);
             let (x, y) = (c.x, c.y - c.z);
+            self.note = Some((c.x, c.y, crate::defs::N_OVERLAY, 0.0));
             match c.kind {
                 ComicKind::Touch => self.draw_touch(&c, k, x, y, r, turn, touch, ink),
                 ComicKind::Star => self.draw_star(&c, k, x, y, r, turn, spikes, paper),
             }
+            self.note = None;
         }
     }
 }

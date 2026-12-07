@@ -321,6 +321,13 @@ pub struct Game {
     pub auto_spawn: bool,
     pub(crate) next_id: u32,
     pub inst: Vec<Inst>,
+    /// One note per instance for the 3D scene views (`Note` in `defs.rs`). Drawing only.
+    pub notes: Vec<Note>,
+    /// The note the next instances get, while a caller has one set (`Game::noted`); otherwise `N_AUTO`.
+    pub(crate) note: Option<(f32, f32, f32, f32)>,
+    /// Extra world units kept round the view when culling, for a 3D scene view that sees further than the flat
+    /// camera (`jr_set_cull`). 0 in the normal game. Drawing only.
+    pub cull: f32,
     /// Each character's animation state, for the renderer (layout in `anim.rs`).
     pub anims: Vec<crate::anim::Anim>,
     pub events: Vec<[f32; 4]>,
@@ -414,6 +421,9 @@ impl Game {
             auto_spawn: true,
             next_id: 1,
             inst: Vec::with_capacity(MAX_INST),
+            notes: Vec::with_capacity(MAX_INST),
+            note: None,
+            cull: 0.0,
             anims: Vec::with_capacity(MAX_ENEMIES + 1),
             events: Vec::with_capacity(256),
             state: [0.0; STATE_FLOATS],
