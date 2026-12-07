@@ -35,15 +35,14 @@ const server = await serve(0);
 const url = `http://localhost:${server.address().port}/`;
 const channel = process.env.JR_BROWSER_CHANNEL || undefined;
 const browser = await chromium.launch({
-	// With its default software compositing the headless browser cannot show a WebGPU canvas: the first frame it
-	// presents loses the device. ANGLE on SwiftShader composites it, on a machine with a GPU or without (CI). A slow
-	// shader compile on the software adapter must not trip the GPU watchdog, which drops the device.
+	// With its default software compositing the headless browser cannot show a WebGPU canvas: presenting a frame
+	// drops the GPU device. It needs ANGLE on SwiftShader to composite, and on Linux (CI) also Vulkan on SwiftShader
+	// for the canvas's shared images. These work with a GPU or without.
 	args: [
 		"--enable-unsafe-webgpu",
 		"--use-angle=swiftshader",
-		"--disable-gpu-watchdog",
-		// Chromium's own errors, which DEBUG=pw:browser shows.
-		"--enable-logging=stderr",
+		"--enable-features=Vulkan",
+		"--use-vulkan=swiftshader",
 	],
 	channel,
 });
@@ -59,6 +58,7 @@ try {
 		const requestDevice = GPUAdapter.prototype.requestDevice;
 		GPUAdapter.prototype.requestDevice = async function (...args) {
 			const device = await requestDevice.apply(this, args);
+			globalThis.smokeDevice ??= device;
 			device.lost.then((info) => {
 				if (info.reason !== "destroyed")
 					console.error(`GPU device lost: ${info.message}`);
@@ -145,6 +145,21 @@ try {
 			const a = await navigator.gpu.requestAdapter();
 			return a ? `${a.info.vendor} ${a.info.architecture}` : "none";
 		});
+		// A device whose canvas cannot be shown can stop working without reporting itself lost; ask it for work.
+		const gpuError = await page.evaluate(async () => {
+			const code =
+				"@vertex fn v() -> @builtin(position) vec4f { return vec4f(0); }";
+			try {
+				await globalThis.smokeDevice
+					.createShaderModule({ code })
+					.getCompilationInfo();
+				return "";
+			} catch (err) {
+				return err.message;
+			}
+		});
+		if (gpuError)
+			problems.push(`the game's GPU device stopped working: ${gpuError}`);
 		outcome = `WebGPU available (${adapter}); played ${PLAY_MS / 1000} s of a run`;
 
 		// The sound gallery: a button that another element covers can't be clicked, which once froze the page.

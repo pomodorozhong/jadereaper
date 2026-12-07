@@ -32,6 +32,3 @@ jobs:
       - name: Build the wasm
         run: ./build.sh
       - run: npm run smoke
-        env:
-          # Temporary: Chromium's own log, to see why the 3D views lose the GPU on the runner.
-          DEBUG: pw:browser
