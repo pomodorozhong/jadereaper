@@ -524,6 +524,12 @@ fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.299, 0.587, 0.114)); }
 
 @fragment
 fn fs(i: VOut) -> @location(0) vec4f {
+  return paperColor(i);
+}
+
+// The colour of one pixel of a paper part. Its own function so the 3D scene views (src/scenes/, #71) can draw the
+// same paper from their own vertex shaders.
+fn paperColor(i: VOut) -> vec4f {
   let slot = i32(i.misc.y + 0.5);
   let part = slot % PART_SLOTS;
   let seed = i.misc.w;
