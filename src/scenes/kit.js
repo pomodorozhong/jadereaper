@@ -1055,10 +1055,13 @@ export function createKit(base, core) {
 		const { camera: cam, player, props } = view;
 		const out = new Float32Array(props.length);
 		if (!player || !cam) return out;
-		const chest = [player.x, view.height(player.x, player.y) + 40, player.y];
+		const feet = [player.x, view.height(player.x, player.y), player.y];
+		const chest = [feet[0], feet[1] + 40, feet[2]];
 		const ps = toScreen(cam, chest);
 		const depthOf = (p) => v3.dot(v3.sub(p, cam.eye), cam.fwd);
-		const pd = depthOf(chest);
+		// In front means the prop stands nearer the camera than the player's feet. Measuring from the chest
+		// would count a prop only once it stood 30 to 60 units nearer, by the camera's pitch.
+		const pd = depthOf(feet);
 		const aspect = canvas.width / canvas.height;
 		for (const prop of props) {
 			const { r, h } = sizeOf(prop);
