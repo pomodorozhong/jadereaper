@@ -50,6 +50,7 @@ npm run smoke
 | Back | Esc | B |
 | Pick a card | 1, 2, 3 | Stick, then A |
 | Mute | M | |
+| Next 3D scene view (only with `?scene=N` in the address) | V | Select / Back |
 
 With no mouse (before it first moves over the game) and no right stick held, skills aim the way you move, or the way you last moved.
 
@@ -84,6 +85,7 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/fxgallery.js` | The comic effects gallery (`?fx`) for tuning the hit effects (`core/src/comic.rs`) and hit-stop |
 | `src/voices.js` | The sound gallery's voice-line picker: chance, priority and 5 to 10 clips per event, picked from the clip gallery |
 | `src/stage.js` | The sound gallery's scenes, replayed by the core (`core/src/stage.rs`) |
+| `src/scenes/` | The 3D scene experiment (#71): five views that put the paper puppets into a 3D world, picked with `?scene=1` to `?scene=5`. See [src/scenes/README.md](src/scenes/README.md) |
 | `src/ui.js` | Screens, HUD, menu focus |
 | `src/save.js` | Records and settings in localStorage |
 | `src/data.js` | State indices and button bits, and the generated tables from `src/content.js` |
