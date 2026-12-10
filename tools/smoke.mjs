@@ -32,7 +32,9 @@ if (missing) {
 }
 
 const server = await serve(0);
-const url = `http://localhost:${server.address().port}/`;
+// The server listens only on 127.0.0.1, so connect there directly rather than rely on localhost resolving to it
+// (or falling back to it from ::1). 127.0.0.1 is a secure context for WebGPU too.
+const url = `http://127.0.0.1:${server.address().port}/`;
 const channel = process.env.JR_BROWSER_CHANNEL || undefined;
 const browser = await chromium.launch({
 	// With its default software compositing the headless browser cannot show a WebGPU canvas: presenting a frame
