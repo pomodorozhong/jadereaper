@@ -2,8 +2,9 @@
 //
 // assets/characters.json maps a part name from PART_IDS to a part of a character, or to null to hide that
 // part. Add "mirror": true to a mapping whose drawing faces left, since the core draws every puppet facing
-// right. Each mapped part is drawn with Canvas2D in BAKE.poses poses, each stroke with its own seeded wobble per
-// pose, as the Lightbox's boil step shows it. The renderer packs the poses into the atlas and steps through them.
+// right. Each mapped part is drawn with Canvas2D in its character's boil poses (BOIL), each stroke with its own
+// seeded wobble per pose, as the Lightbox's boil step shows it. The renderer packs the poses into the atlas and the
+// core steps through them at the character's rate.
 //
 // The drawing is fitted into the box the core draws the part in, keeping its proportions and standing on the
 // box's bottom edge, because the shader stretches an image to fill that box. Strokes are drawn BAKE.lineWidth world
@@ -13,11 +14,42 @@
 export const BAKE = {
 	// Tuned by the maintainer in the ?debug panel.
 	lineWidth: 0.8, // every traced stroke, in world units, whatever the drawing's own scale
-	boilAmp: 0.25, // per-stroke wobble between poses, in world units
-	poses: 8, // boil poses per part
 	texels: 6, // atlas pixels per world unit, so every character is equally sharp
 };
-import { boilSeed, curveThrough, jitter } from "./boil.js";
+import { boilSeed, curveThrough, jitter, LINE_STYLE, rng } from "./boil.js";
+
+/** The line boil a character gets unless BOIL gives it its own numbers. The rest are LINE_STYLE in boil.js. */
+export const BOIL_DEFAULT = {
+	amp: 0.25, // how far a stroke wobbles between poses, in world units
+	fill: 0.6, // how far the paper and ink fills wobble, as a share of amp
+	width: 0, // how much each stroke's width changes between poses (0.5: half as wide to half as wide again)
+	fps: 4, // poses per second
+	poses: 8, // poses per part, 1 (no boil) to 8
+	variant: 0, // picks another set of random poses with the same numbers
+	...LINE_STYLE,
+};
+/**
+ * Each character's own line boil, by its file name in assets/characters/; only the numbers that differ from
+ * BOIL_DEFAULT. Tuned by the maintainer in the boil gallery (?boil), whose "Copy values" gives this block.
+ */
+export const BOIL = {};
+/** The traced characters and the parts each one draws, from assets/characters.json, for the boil gallery. */
+export async function tracedCharacters() {
+	const res = await fetch("assets/characters.json", { cache: "no-cache" });
+	const manifest = res.ok ? await res.json() : {};
+	const out = {};
+	for (const [name, ref] of Object.entries(manifest)) {
+		if (!ref) continue;
+		out[ref.character] ??= [];
+		out[ref.character].push(name);
+	}
+	return out;
+}
+/** One character's full boil settings. */
+export const boilOf = (character, boil = BOIL) => ({
+	...BOIL_DEFAULT,
+	...boil[character],
+});
 
 const INK = "#2b2622";
 const PAPER = "#fffdf6";
@@ -87,7 +119,7 @@ function bounds(part, margin) {
 }
 
 /** Draw one pose of a part into a new canvas shaped like its box. */
-function bakePose(part, pi, pose, [boxW, boxH], bake, mirror = false) {
+function bakePose(part, pi, pose, [boxW, boxH], bake, boil, mirror = false) {
 	// Fit in two passes: the margin for the line and the boil depends on the scale, which depends on the margin.
 	let world = 1,
 		lineW = part.width,
@@ -101,7 +133,7 @@ function bakePose(part, pi, pose, [boxW, boxH], bake, mirror = false) {
 		const bw = Math.max(w, (h * boxW) / boxH);
 		world = boxW / bw;
 		lineW = bake.lineWidth / world;
-		amp = bake.boilAmp / world;
+		amp = boil.amp / world;
 		box = { x0, y0, w, h, bw, bh: (bw * boxH) / boxW };
 	}
 	const s = world * bake.texels;
@@ -119,26 +151,37 @@ function bakePose(part, pi, pose, [boxW, boxH], bake, mirror = false) {
 		mirror ? canvas.width - tx : tx,
 		(box.bh - box.h - box.y0) * s,
 	);
-	const seed = (kind, i) => boilSeed(kind, i, pose, pi);
+	// Variant 0 is the boil the game always had; each other variant shifts every seed to new poses.
+	const v = boil.variant * 8;
+	const seed = (kind, i) => boilSeed(kind, i, pose + v, pi);
+	// What a flowing boil keeps from pose to pose: a seed per line, and how far round the loop this pose is.
+	const loop = (kind, i) => ({
+		seed: boilSeed(kind, i, -1 - v, pi),
+		turn: pose / boil.poses,
+	});
+	const line = (l, closed, kind, i, a) =>
+		jitter(l, closed, seed(kind, i), a, boil, loop(kind, i));
 
 	ctx.beginPath();
 	part.paper.forEach((l, i) => {
-		curve(ctx, jitter(l, true, seed(1, i), amp * 0.6), true);
+		curve(ctx, line(l, true, 1, i, amp * boil.fill), true);
 	});
 	ctx.fillStyle = PAPER;
 	ctx.fill("evenodd");
 	ctx.beginPath();
 	part.solid.forEach((l, i) => {
-		curve(ctx, jitter(l, true, seed(2, i), amp * 0.6), true);
+		curve(ctx, line(l, true, 2, i, amp * boil.fill), true);
 	});
 	ctx.fillStyle = INK;
 	ctx.fill("evenodd");
 	ctx.strokeStyle = INK;
-	ctx.lineWidth = lineW;
 	ctx.lineCap = ctx.lineJoin = "round";
 	part.strokes.forEach((st, i) => {
+		ctx.lineWidth = boil.width
+			? lineW * Math.max(0.1, 1 + boil.width * (rng(seed(4, i))() * 2 - 1))
+			: lineW;
 		ctx.beginPath();
-		curve(ctx, jitter(st.pts, st.closed, seed(3, i), amp), st.closed);
+		curve(ctx, line(st.pts, st.closed, 3, i, amp), st.closed);
 		ctx.stroke();
 	});
 	return canvas;
@@ -148,9 +191,12 @@ function bakePose(part, pi, pose, [boxW, boxH], bake, mirror = false) {
  * Load assets/characters.json and bake every mapped part.
  * @param {Record<string, number>} partIds part name to part id
  * @param {typeof BAKE} bake bake settings
- * @returns {Promise<{id: number, poses: (HTMLCanvasElement|null)[]}[]>} null poses hide the part
+ * @param {typeof BOIL} boil each character's line boil, as in BOIL
+ * @param {string} [only] bake only this character's parts (the boil gallery's close-up)
+ * @returns {Promise<{id: number, name: string, character?: string, fps?: number,
+ *   poses: (HTMLCanvasElement|null)[]}[]>} null poses hide the part
  */
-export async function bakeCharacters(partIds, bake = BAKE) {
+export async function bakeCharacters(partIds, bake = BAKE, boil = BOIL, only) {
 	let manifest = {};
 	try {
 		const res = await fetch("assets/characters.json", { cache: "no-cache" });
@@ -161,9 +207,9 @@ export async function bakeCharacters(partIds, bake = BAKE) {
 	const chars = {};
 	const out = [];
 	for (const [name, ref] of Object.entries(manifest)) {
-		if (!(name in partIds)) continue;
+		if (!(name in partIds) || (only && ref?.character !== only)) continue;
 		if (!ref) {
-			out.push({ id: partIds[name], poses: null });
+			out.push({ id: partIds[name], name, poses: null });
 			continue;
 		}
 		try {
@@ -174,12 +220,27 @@ export async function bakeCharacters(partIds, bake = BAKE) {
 			const ch = await chars[ref.character];
 			const pi = ch.parts.findIndex((p) => p.id === ref.part);
 			if (pi < 0) throw new Error(`no part "${ref.part}"`);
+			const style = boilOf(ref.character, boil);
 			const poses = [];
-			for (let k = 0; k < bake.poses; k++)
+			for (let k = 0; k < style.poses; k++)
 				poses.push(
-					bakePose(ch.parts[pi], pi, k, boxOf(name), bake, ref.mirror === true),
+					bakePose(
+						ch.parts[pi],
+						pi,
+						k,
+						boxOf(name),
+						bake,
+						style,
+						ref.mirror === true,
+					),
 				);
-			out.push({ id: partIds[name], poses });
+			out.push({
+				id: partIds[name],
+				name,
+				character: ref.character,
+				fps: style.fps,
+				poses,
+			});
 		} catch (err) {
 			console.warn(
 				`Could not bake "${name}" from character "${ref.character}"`,

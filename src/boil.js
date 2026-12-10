@@ -23,23 +23,32 @@ export function rng(seed) {
 export const boilSeed = (kind, i, pose, pi) =>
 	(kind * 104729 + i * 31 + pose * 15485863 + pi * 7919) | 0;
 
-/** Wobble a line's points with two seeded waves along its length, plus a small seeded offset. */
-export function jitter(pts, closed, seed, amp) {
-	if (!amp) return pts;
-	const r = rng(seed),
-		len = [0];
-	for (let i = 1; i < pts.length; i++)
-		len.push(
-			len[i - 1] +
-				Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]),
-		);
-	const T = len[len.length - 1] || 1,
-		ox = (r() - 0.5) * amp,
+/**
+ * How a line wobbles between boil poses. The defaults are the boil the game always had; the boil gallery (?boil)
+ * tunes them per character.
+ * - shift: how far the whole line moves, as a share of the boil's amplitude
+ * - wave: how far it bends, with two seeded waves along its length
+ * - waveMin, waveMax: the waves' lengths, in the drawing's own units (short waves wrinkle, long ones sway)
+ * - flow: 0 gives each pose its own random wobble; 1 moves the waves along a loop through the poses, so
+ *   one pose flows into the next instead of jumping
+ */
+export const LINE_STYLE = {
+	shift: 1,
+	wave: 0.8,
+	waveMin: 20,
+	waveMax: 70,
+	flow: 0,
+};
+
+/** A line's wobble numbers: an offset, then two waves, drawn from the seed in this order. */
+function wobble(r, amp, closed, T, style) {
+	const ox = (r() - 0.5) * amp,
 		oy = (r() - 0.5) * amp,
 		waves = [];
 	for (let k = 0; k < 2; k++) {
-		const lam = 20 + r() * 50;
+		const lam = style.waveMin + r() * (style.waveMax - style.waveMin);
 		waves.push({
+			lam,
 			fr: closed
 				? (2 * Math.PI * Math.max(1, Math.round(T / lam))) / T
 				: (2 * Math.PI) / lam,
@@ -48,6 +57,41 @@ export function jitter(pts, closed, seed, amp) {
 			w: k ? 0.35 : 0.65,
 		});
 	}
+	return { ox, oy, waves };
+}
+
+/**
+ * Wobble a line's points with two seeded waves along its length, plus a small seeded offset.
+ * With `loop` ({seed, turn}: the line's seed shared by every pose, and how far through the poses this one is,
+ * 0 to 1) and `style.flow` above 0, the wobble is blended towards one that moves smoothly round the loop.
+ */
+export function jitter(pts, closed, seed, amp, style = LINE_STYLE, loop) {
+	if (!amp) return pts;
+	const len = [0];
+	for (let i = 1; i < pts.length; i++)
+		len.push(
+			len[i - 1] +
+				Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]),
+		);
+	const T = len[len.length - 1] || 1;
+	let { ox, oy, waves } = wobble(rng(seed), amp, closed, T, style);
+	const flow = loop ? style.flow : 0;
+	if (flow > 0) {
+		// The same line in every pose, its phases turned once round the loop: pose to pose, the waves travel.
+		const a = 2 * Math.PI * loop.turn;
+		const base = wobble(rng(loop.seed), amp, closed, T, style);
+		const mix = (p, q) => p + (q - p) * flow;
+		const r = Math.hypot(base.ox, base.oy);
+		const t = Math.atan2(base.oy, base.ox) + a;
+		ox = mix(ox, r * Math.cos(t));
+		oy = mix(oy, r * Math.sin(t));
+		waves = waves.map((v, k) => {
+			const b = base.waves[k];
+			return { ...b, px: mix(v.px, b.px + a), py: mix(v.py, b.py + a) };
+		});
+	}
+	const s = style.shift,
+		w = style.wave * amp;
 	return pts.map(([x, y], i) => {
 		let dx = 0,
 			dy = 0;
@@ -55,7 +99,7 @@ export function jitter(pts, closed, seed, amp) {
 			dx += v.w * Math.sin(len[i] * v.fr + v.px);
 			dy += v.w * Math.sin(len[i] * v.fr + v.py);
 		}
-		return [x + ox + dx * amp * 0.8, y + oy + dy * amp * 0.8];
+		return [x + ox * s + dx * w, y + oy * s + dy * w];
 	});
 }
 

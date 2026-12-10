@@ -2,7 +2,7 @@
 import { t } from "./i18n.js";
 import { PART_IDS } from "./data.js";
 import { COMIC } from "./content.js";
-import { BAKE, bakeCharacters } from "./characters.js";
+import { BAKE, BOIL, bakeCharacters } from "./characters.js";
 
 // 18 floats per paper part (Inst in core/src/defs.rs): x, y, half width, half height | rot, part, flash, seed |
 // r, g, b, a | turn, lean, lift, bend | depth, reach.
@@ -19,7 +19,6 @@ const MAX_POSES = 8;
 /** Look settings sent to the shader each frame. The ?debug panel changes them at run time. */
 // Tuned by the maintainer in the ?debug panel.
 export const LOOK = {
-	boilFps: 4, // how often the traced characters change pose; the core picks each instance's pose
 	margin: 2.1, // white cutout margin, world units
 	shadowX: 3.5,
 	shadowY: 6,
@@ -33,10 +32,11 @@ export const LOOK = {
 
 /**
  * Pack the part images into one atlas canvas: optional images listed in assets/parts.json, and the hand-traced
- * characters mapped in assets/characters.json, baked in bake.poses poses. Returns the rect table: row
- * id + PART_SLOTS * pose holds that pose's image, and a part with one image has it in every pose's row.
+ * characters mapped in assets/characters.json, baked in their characters' boil poses. Returns the rect table: row
+ * id + PART_SLOTS * pose holds that pose's image, and a part with one image has it in every pose's row. `boil`
+ * lists each traced part's id, poses per second and pose count, for the core (jr_set_part_boil).
  */
-async function loadPartImages(bake) {
+async function loadPartImages(bake, boilSettings) {
 	const rects = new Float32Array(PART_SLOTS * MAX_POSES * 4);
 	const setRect = (id, pose, rect) =>
 		rects.set(rect, (id + PART_SLOTS * pose) * 4);
@@ -60,9 +60,13 @@ async function loadPartImages(bake) {
 				}
 			}),
 		),
-		bakeCharacters(PART_IDS, bake),
+		bakeCharacters(PART_IDS, bake, boilSettings),
 	]);
-	if (!images.some(Boolean) && !baked.length) return { rects, canvas: null };
+	const boil = baked
+		.filter((b) => b.poses)
+		.map((b) => ({ id: b.id, fps: b.fps, poses: b.poses.length }));
+	if (!images.some(Boolean) && !baked.length)
+		return { rects, canvas: null, boil };
 
 	// 2048 holds the default bake; sharper or more poses (from the debug panel) need 4096.
 	let area = 0;
@@ -113,7 +117,7 @@ async function loadPartImages(bake) {
 			if (rect) setRect(id, k, rect);
 		}
 	}
-	return { rects, canvas };
+	return { rects, canvas, boil };
 }
 
 export async function createRenderer(canvas) {
@@ -129,7 +133,7 @@ export async function createRenderer(canvas) {
 	let [ids, code, parts] = await Promise.all([
 		fetch("src/content.wgsl", { cache: "no-cache" }).then((r) => r.text()),
 		fetch("src/shader.wgsl", { cache: "no-cache" }).then((r) => r.text()),
-		loadPartImages(BAKE),
+		loadPartImages(BAKE, BOIL),
 	]);
 	code = `${ids}\n${code}`;
 	const module = device.createShaderModule({ code });
@@ -347,9 +351,10 @@ export async function createRenderer(canvas) {
 		device.queue.submit([encoder.finish()]);
 	}
 
-	/** Re-bake the traced characters with new bake settings (see BAKE), for the debug panel. */
-	async function rebake(bake) {
-		const next = await loadPartImages(bake);
+	/** Re-bake the traced characters with new bake and boil settings (see BAKE and BOIL), for the debug panel and
+	 * the boil gallery. */
+	async function rebake(bake, boil = BOIL) {
+		const next = await loadPartImages(bake, boil);
 		if (uploadAtlas(next.canvas)) bindGroup = makeBindGroup();
 		parts = next;
 		device.queue.writeBuffer(rectsBuf, 0, parts.rects);
@@ -375,5 +380,16 @@ export async function createRenderer(canvas) {
 		},
 	};
 
-	return { resize, draw, device, rebake, setTouch, scene };
+	return {
+		resize,
+		draw,
+		device,
+		rebake,
+		setTouch,
+		scene,
+		/** Each traced part's boil from the last bake: [{id, fps, poses}], to send to the core. */
+		get boil() {
+			return parts.boil;
+		},
+	};
 }

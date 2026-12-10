@@ -60,7 +60,7 @@ Skills have no cooldowns: each has a startup, an active window and a recovery, a
 
 Characters are puppets made of rigid paper parts, not sprite sheets, placed by rigs in `content/game.json`. The reaper is a robe, a hood and a scythe. A walk cycle is two poses: tilt one way, then tilt the other with a small hop. Each rig also has wind-up, attack, hurt and roll poses. Each part is also a sheet of paper in 3D, and the core poses each puppet from its animation state: it turns to face a skill's direction and leans back as it charges, snaps forward on the strike, sags until the cancel point and pops upright, spins about its vertical axis when hit (a twist that swings back and forth and dies away, or whole turns for a heavy hit, and it cannot move until it settles), spins twice when knocked down, tucks and spins in its own plane in a roll, and turns through edge-on when it turns round. The 3D numbers are each rig's `sheet` in `content/game.json`. This needs one still image per part and no animation frames.
 
-The renderer adds the rest to every part: an ink outline, a white cutout margin, a drop shadow and paper grain. Hand-traced characters get a per-stroke line boil like stop-motion, 4 poses a second; see [docs/character-art-pipeline.md](docs/character-art-pipeline.md). Parts are drawn in code as signed distance shapes, and any part can be swapped for your own PNG. See [assets/parts/README.md](assets/parts/README.md).
+The renderer adds the rest to every part: an ink outline, a white cutout margin, a drop shadow and paper grain. Hand-traced characters get a per-stroke line boil like stop-motion, each character with its own rate, pose count and line shape (`BOIL` in `src/characters.js`, tuned in the boil gallery, `?boil`); see [docs/character-art-pipeline.md](docs/character-art-pipeline.md). Parts are drawn in code as signed distance shapes, and any part can be swapped for your own PNG. See [assets/parts/README.md](assets/parts/README.md).
 
 The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, a hand-written font and a vermilion seal, using two SVG filters defined in `index.html`.
 
@@ -82,6 +82,7 @@ The UI is HTML and CSS over the canvas: torn-edge paper sheets, tags and cards, 
 | `src/input.js` | Keyboard and gamepad |
 | `src/audio.js` | Sound effects, played from the recipes in `content/game.json`: synthesized layers, plus short MP3 samples from `assets/sounds/` |
 | `src/sounds.js` | The sound gallery (`?sounds`) for tuning those recipes and uploading samples |
+| `src/boilgallery.js` | The line boil gallery (`?boil`) for tuning each traced character's boil, with the characters in the game's renderer and a close-up of their drawings |
 | `src/fxgallery.js` | The comic effects gallery (`?fx`) for tuning the hit effects (`core/src/comic.rs`) and hit-stop |
 | `src/voices.js` | The sound gallery's voice-line picker: chance, priority and 5 to 10 clips per event, picked from the clip gallery |
 | `src/stage.js` | The sound gallery's scenes, replayed by the core (`core/src/stage.rs`) |

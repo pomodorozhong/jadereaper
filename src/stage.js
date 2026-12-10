@@ -98,6 +98,33 @@ export const SCENES = {
 		},
 		input: [press(0.35, BUTTON.SKILL2, 100, 0)],
 	},
+	// Scenes for the line boil in ?boil: the characters standing calm, so only their idle and the boil move.
+	boil_lineup: {
+		label: "Every character in a row",
+		sounds: [],
+		length: 12,
+		setup(core) {
+			core.jr_stage_enemy(kind("brute"), -150, -30, 0, 1);
+			core.jr_stage_enemy(kind("blot"), -80, 30, 0, 1);
+			core.jr_stage_enemy(kind("wisp"), 80, 30, 0, 1);
+			core.jr_stage_enemy(kind("elite"), 170, -30, 0, 1);
+		},
+		input: [],
+	},
+	...Object.fromEntries(
+		["blot", "wisp", "brute", "elite"].map((name) => [
+			`boil_${name}`,
+			{
+				label: `The player and a ${name}`,
+				sounds: [],
+				length: 12,
+				setup(core) {
+					core.jr_stage_enemy(kind(name), 90, 0, 0, 1);
+				},
+				input: [],
+			},
+		]),
+	),
 	lunge: {
 		label: "A blot lunges at the player",
 		sounds: ["strike", "hurt"],
