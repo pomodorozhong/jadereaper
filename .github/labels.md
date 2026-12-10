@@ -16,6 +16,7 @@ Every issue has a label for its kind, and bugs and proposals also have one for w
 | `declined` | proposal status | The maintainer decided not to do this; the issue is closed | maintainer |
 | `blocked` | proposal status | Agreed, but waiting on another issue or decision named on the issue | maintainer |
 | `waiting-for-author` | any | The maintainer asked a question or for changes; it is the author's turn | maintainer |
+| `decision-fix` | pull request | The maintainer approved a small fix, such as a typo, link or renamed path, to a decided record in `docs/decisions/`, so the Decisions check lets it through | maintainer |
 
 Duplicates and invalid issues have no labels of their own. They are closed with GitHub's close reasons, such as "duplicate" or "not planned".
 

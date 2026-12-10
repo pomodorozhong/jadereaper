@@ -1,0 +1,49 @@
+name: Decisions
+
+# Fails a PR that rewrites a decided record in docs/decisions/, or that leaves
+# two records with the same number. See tools/decisions.mjs for what counts as
+# a rewrite, and docs/decisions/README.md for the rules.
+#
+# The PR is checked as merged into main, so a record number that another PR
+# took first shows up as a duplicate. The check reruns when a label is added
+# or removed: the decision-fix label, which only the maintainer can add, lets
+# a typo, link or renamed-path fix through. After a push to main it checks the
+# numbers again, for two PRs that each passed on their own.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths:
+      - 'docs/decisions/**'
+      - 'tools/decisions.mjs'
+      - '.github/workflows/decisions.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/decisions/**'
+      - 'tools/decisions.mjs'
+      - '.github/workflows/decisions.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # On a PR this checks out the merge with main, and its first parent is
+      # main's tip, which is what the records are compared with.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: Decided records are not rewritten
+        if: github.event_name == 'pull_request'
+        env:
+          FIX_APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'decision-fix') && '--fix-approved' || '' }}
+        run: node tools/decisions.mjs --base HEAD^1 $FIX_APPROVED
+      - name: Record numbers are unique
+        if: github.event_name == 'push'
+        run: node tools/decisions.mjs
