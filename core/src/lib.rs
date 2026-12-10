@@ -48,9 +48,8 @@ fn g() -> &'static mut Game {
 #[no_mangle]
 pub extern "C" fn jr_reset(seed: u32) {
     let (w, h) = (g().view_w, g().view_h);
-    let (fps, poses, scale, waddle, calm, spin, sheet, tune) = (
-        g().boil_fps,
-        g().boil_poses,
+    let (boil, scale, waddle, calm, spin, sheet, tune) = (
+        g().boil,
         g().draw_scale,
         g().waddle,
         g().reduce_motion,
@@ -63,7 +62,7 @@ pub extern "C" fn jr_reset(seed: u32) {
     *g() = Game::new(seed);
     g().cull = cull;
     g().set_view(w, h);
-    g().set_boil(fps, poses);
+    g().boil = boil;
     g().draw_scale = scale;
     g().waddle = waddle;
     g().reduce_motion = calm;
@@ -129,6 +128,12 @@ pub extern "C" fn jr_set_reduce_motion(on: u32) {
 #[no_mangle]
 pub extern "C" fn jr_set_boil(fps: f32, poses: u32) {
     g().set_boil(fps, poses);
+}
+
+/// Line boil of one part id, after `jr_set_boil`: each traced character boils at its own rate and pose count.
+#[no_mangle]
+pub extern "C" fn jr_set_part_boil(part: u32, fps: f32, poses: u32) {
+    g().set_part_boil(part, fps, poses);
 }
 
 /// The ?debug toggle: spin every puppet in 3D (turn, lean, lift and bend), to show the renderer's sheets work.
@@ -388,6 +393,26 @@ mod tests {
         game.set_boil(4.0, 1);
         game.update(1.0 / 60.0);
         assert!(poses(&game).iter().all(|&p| p == 0));
+
+        // One part on its own pose count: it stays under it, and the others keep theirs.
+        let part = game.inst[0].part % PART_SLOTS;
+        game.set_part_boil(part as u32, 12.0, 3);
+        let mut seen = Vec::new();
+        for _ in 0..60 {
+            game.update(1.0 / 60.0);
+            for i in &game.inst {
+                let pose = (i.part / PART_SLOTS).floor() as u32;
+                if i.part % PART_SLOTS == part {
+                    assert!(pose < 3, "pose {pose} past the part's 3 poses");
+                    seen.push(pose);
+                } else {
+                    assert_eq!(pose, 0, "another part left its single pose");
+                }
+            }
+        }
+        seen.sort_unstable();
+        seen.dedup();
+        assert_eq!(seen, [0, 1, 2], "the part should step through all 3 poses");
     }
 
     /// The 3D scene views (#71) read one note per instance, and widen the culling; neither may change the run.

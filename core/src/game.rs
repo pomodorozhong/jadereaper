@@ -224,9 +224,8 @@ pub struct Game {
     pub time: f32,
     /// Animation clock. Keeps going on the title and upgrade screens.
     pub anim: f32,
-    /// Line boil of the traced characters: poses per second, and how many poses each part has.
-    pub boil_fps: f32,
-    pub boil_poses: u32,
+    /// Line boil of the traced characters, per part id: poses per second, and how many poses the part has.
+    pub boil: [(f32, u32); PART_SLOTS as usize],
     /// The ?debug toggle that spins every puppet in 3D. Drawing only; not in `state_hash`.
     pub debug_spin: bool,
     /// Each rig's 3D pose numbers, from `RIGS`; the ?debug sliders change them. Drawing only.
@@ -355,8 +354,7 @@ impl Game {
             over: false,
             time: 0.0,
             anim: 0.0,
-            boil_fps: 4.0,
-            boil_poses: MAX_POSES,
+            boil: [(4.0, MAX_POSES); PART_SLOTS as usize],
             debug_spin: false,
             sheet_pose: core::array::from_fn(|i| RIGS[i].sheet),
             flips: Vec::new(),
