@@ -53,3 +53,9 @@
 - name: waiting-for-author
   color: "fbca04"
   description: The maintainer asked a question or for changes; the author's turn
+
+# Pull requests
+
+- name: decision-fix
+  color: "c2e0c6"
+  description: Maintainer approved a small fix to a decided record
