@@ -2,6 +2,10 @@ name: Fonts
 
 # Fails when the cut-down fonts in assets/fonts/ lack a Chinese character the
 # game shows. Fix it by running tools/subset-fonts.sh and committing the fonts.
+#
+# It runs only when the game's text, the fonts or the font tools can have changed:
+# tools/fonts.mjs reads index.html and src/*.js. Other tools, such as the local
+# server and the smoke test, cannot affect the fonts, so they are not listed.
 
 on:
   pull_request:
@@ -9,7 +13,9 @@ on:
       - 'index.html'
       - 'src/**'
       - 'assets/fonts/**'
-      - 'tools/**'
+      - 'tools/fonts.mjs'
+      - 'tools/check-fonts.sh'
+      - 'tools/subset-fonts.sh'
       - 'package.json'
       - 'package-lock.json'
       - '.node-version'
@@ -20,7 +26,9 @@ on:
       - 'index.html'
       - 'src/**'
       - 'assets/fonts/**'
-      - 'tools/**'
+      - 'tools/fonts.mjs'
+      - 'tools/check-fonts.sh'
+      - 'tools/subset-fonts.sh'
       - 'package.json'
       - 'package-lock.json'
       - '.node-version'
