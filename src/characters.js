@@ -39,7 +39,44 @@ export const BOIL_DEFAULT = {
  * Each character's own line boil, by its file name in assets/characters/; only the numbers that differ from
  * BOIL_DEFAULT. Tuned by the maintainer in the boil gallery (?boil), whose "Copy values" gives this block.
  */
-export const BOIL = {};
+export const BOIL = {
+	"normal-jipandan": {
+		fps: 6,
+		shift: 0.7,
+		wave: 0.6,
+		waveMin: 2,
+		waveMax: 300,
+		flow: 1,
+		order: 2,
+	},
+	mon1: {
+		fps: 6,
+		shift: 0.7,
+		wave: 0.6,
+		waveMin: 2,
+		waveMax: 300,
+		flow: 1,
+		order: 2,
+	},
+	mon2: {
+		fps: 6,
+		shift: 0.7,
+		wave: 0.6,
+		waveMin: 2,
+		waveMax: 300,
+		flow: 1,
+		order: 2,
+	},
+	mon3: {
+		fps: 6,
+		shift: 0.7,
+		wave: 0.6,
+		waveMin: 2,
+		waveMax: 300,
+		flow: 1,
+		order: 2,
+	},
+};
 /** The traced characters and the parts each one draws, from assets/characters.json, for the boil gallery. */
 export async function tracedCharacters() {
 	const res = await fetch("assets/characters.json", { cache: "no-cache" });
