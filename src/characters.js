@@ -16,7 +16,14 @@ export const BAKE = {
 	lineWidth: 0.8, // every traced stroke, in world units, whatever the drawing's own scale
 	texels: 6, // atlas pixels per world unit, so every character is equally sharp
 };
-import { boilSeed, curveThrough, jitter, LINE_STYLE, rng } from "./boil.js";
+import {
+	boilSeed,
+	curveThrough,
+	heldPose,
+	jitter,
+	LINE_STYLE,
+	rng,
+} from "./boil.js";
 
 /** The line boil a character gets unless BOIL gives it its own numbers. The rest are LINE_STYLE in boil.js. */
 export const BOIL_DEFAULT = {
@@ -154,10 +161,14 @@ function bakePose(part, pi, pose, [boxW, boxH], bake, boil, mirror = false) {
 	// Variant 0 is the boil the game always had; each other variant shifts every seed to new poses.
 	const v = boil.variant * 8;
 	const seed = (kind, i) => boilSeed(kind, i, pose + v, pi);
-	// What a flowing boil keeps from pose to pose: a seed per line, and how far round the loop this pose is.
+	// What ties the drawings together (see LINE_STYLE): a seed per line shared by every drawing, this drawing's
+	// place in the cycle, and the line's own seed in any drawing.
 	const loop = (kind, i) => ({
 		seed: boilSeed(kind, i, -1 - v, pi),
-		turn: pose / boil.poses,
+		pose,
+		poses: boil.poses,
+		seedAt: (p) => boilSeed(kind, i, p + v, pi),
+		orderSeed: boilSeed(0, 0, -1 - v, pi),
 	});
 	const line = (l, closed, kind, i, a) =>
 		jitter(l, closed, seed(kind, i), a, boil, loop(kind, i));
@@ -178,7 +189,13 @@ function bakePose(part, pi, pose, [boxW, boxH], bake, boil, mirror = false) {
 	ctx.lineCap = ctx.lineJoin = "round";
 	part.strokes.forEach((st, i) => {
 		ctx.lineWidth = boil.width
-			? lineW * Math.max(0.1, 1 + boil.width * (rng(seed(4, i))() * 2 - 1))
+			? lineW *
+				Math.max(
+					0.1,
+					1 +
+						boil.width *
+							(rng(loop(4, i).seedAt(heldPose(boil, loop(3, i))))() * 2 - 1),
+				)
 			: lineW;
 		ctx.beginPath();
 		curve(ctx, line(st.pts, st.closed, 3, i, amp), st.closed);

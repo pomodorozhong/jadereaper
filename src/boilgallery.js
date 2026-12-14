@@ -29,6 +29,10 @@ const GROUPS = [
 		"How a line moves: the whole line shifting, or bending along its length in waves.",
 	],
 	[
+		"Between drawings",
+		"What ties one drawing to the others. All at 0: each drawing is its own random wobble.",
+	],
+	[
 		"Random poses",
 		"The same numbers with another roll of the dice, to pick a set of drawings you like.",
 	],
@@ -90,10 +94,39 @@ const RANGES = {
 		0,
 		1,
 		0.05,
-		2,
-		"0: each drawing is its own random wobble; 1: the bends travel round a loop, so one drawing flows into the next",
+		3,
+		"Bends that travel round a loop through the drawings, so each drawing grows out of the last (1: only that)",
 	],
-	variant: [0, 50, 1, 3, "Which set of random drawings (0: the game's so far)"],
+	order: [
+		0,
+		2,
+		1,
+		3,
+		"The order the flow's loop is played in. 0: in order, so the bends visibly travel; 1: shuffled, the same for every line; 2: each line shuffled on its own",
+	],
+	spin: [
+		0,
+		3,
+		1,
+		3,
+		"How the flow's bends travel. 0: all once round the loop the same way; 1 to 3: each bend goes round its own number of times, either way",
+	],
+	keys: [
+		0,
+		1,
+		0.05,
+		3,
+		"Every drawing an in-between of a few key wobbles each line keeps, mixed in random amounts (1: only that)",
+	],
+	keyCount: [2, 5, 1, 3, "How many key wobbles each line has"],
+	hold: [
+		0,
+		0.9,
+		0.05,
+		3,
+		"The chance a line keeps its last drawing, as if the animator didn't redraw it",
+	],
+	variant: [0, 50, 1, 4, "Which set of random drawings (0: the game's so far)"],
 };
 /** Starting points: each sets the whole boil, from BOIL_DEFAULT plus these numbers. */
 const LOOKS = {
@@ -127,6 +160,18 @@ const LOOKS = {
 	Flowing: {
 		tip: "The bends travel round, no jumps",
 		numbers: { amp: 0.3, flow: 1, fps: 8, poses: 8 },
+	},
+	Simmering: {
+		tip: "Flowing, but played in a shuffled order so the travel doesn't show",
+		numbers: { amp: 0.25, flow: 0.8, order: 2, spin: 2, fps: 8, poses: 8 },
+	},
+	"In-betweens": {
+		tip: "Each drawing a mix of the same three key drawings",
+		numbers: { amp: 0.3, keys: 0.85, keyCount: 3, fps: 8, poses: 8 },
+	},
+	Redrawn: {
+		tip: "Only some lines change each drawing, the rest are held",
+		numbers: { amp: 0.25, hold: 0.5, fps: 10, poses: 8 },
 	},
 	Pencil: {
 		tip: "The line's weight changes too",
@@ -347,7 +392,7 @@ export async function addBoilGallery(store, game) {
 			.join("")}</div></section>
 		${GROUPS.map(
 			([g, about], i) =>
-				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 3 ? `<div class="bg-buttons"><button type="button" id="bgReroll" title="Another set of random drawings">🎲 Reroll</button></div>` : ""}${groups[i].join("")}</section>`,
+				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 4 ? `<div class="bg-buttons"><button type="button" id="bgReroll" title="Another set of random drawings">🎲 Reroll</button></div>` : ""}${groups[i].join("")}</section>`,
 		).join("")}
 		<section><h3>Keep</h3>
 		<div class="bg-buttons">
