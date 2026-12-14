@@ -77,7 +77,7 @@ impl Game {
         }
         let (gx, gy, kind, who) = self.note.unwrap_or((x, y + hh, N_AUTO, 0.0));
         self.notes.push([gx, gy, kind, who]);
-        let part = part + PART_SLOTS * self.boil_pose(seed) as f32;
+        let part = part + PART_SLOTS * self.boil_pose(part, seed) as f32;
         self.inst.push(Inst {
             x,
             y,
@@ -117,10 +117,18 @@ impl Game {
         self.debug_spin = on;
     }
 
-    /// Set the line boil: poses per second, and poses per part (1 to `MAX_POSES`).
+    /// Set the line boil of every part: poses per second, and poses per part (1 to `MAX_POSES`).
     pub fn set_boil(&mut self, fps: f32, poses: u32) {
-        self.boil_fps = fps.max(0.0);
-        self.boil_poses = poses.clamp(1, MAX_POSES);
+        for part in 0..PART_SLOTS as u32 {
+            self.set_part_boil(part, fps, poses);
+        }
+    }
+
+    /// Set the line boil of one part id, so each traced character can boil at its own rate and pose count.
+    pub fn set_part_boil(&mut self, part: u32, fps: f32, poses: u32) {
+        if let Some(b) = self.boil.get_mut(part as usize) {
+            *b = (fps.max(0.0), poses.clamp(1, MAX_POSES));
+        }
     }
 
     /// Set how big a character is drawn: 0 is the player, 1 + kind an enemy kind. Hit areas do not change.
@@ -183,14 +191,15 @@ impl Game {
 
     /// The line boil pose of one instance. Each instance starts at its own pose and steps at its own moment,
     /// both taken from its seed, so a crowd does not boil in lockstep.
-    fn boil_pose(&self, seed: f32) -> u32 {
-        if self.boil_poses <= 1 {
+    fn boil_pose(&self, part: f32, seed: f32) -> u32 {
+        let (fps, poses) = self.boil.get(part as usize).copied().unwrap_or((0.0, 1));
+        if poses <= 1 {
             return 0;
         }
         let phase = (seed * 7.31).fract();
         let start = (seed * 1000.0) as i32;
-        let step = (self.anim * self.boil_fps + phase).floor() as i32;
-        (start + step).rem_euclid(self.boil_poses as i32) as u32
+        let step = (self.anim * fps + phase).floor() as i32;
+        (start + step).rem_euclid(poses as i32) as u32
     }
 
     pub(crate) fn build(&mut self) {
