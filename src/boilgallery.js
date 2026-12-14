@@ -179,6 +179,27 @@ const LOOKS = {
 	},
 	Still: { tip: "No boil at all", numbers: { poses: 1 } },
 };
+/**
+ * Saved sets: a boil for several characters at once, kept from earlier tuning. Each sets every character, from
+ * BOIL_DEFAULT plus its numbers here (a character not listed gets BOIL_DEFAULT).
+ */
+const SETS = {
+	"Flow pass": {
+		tip: "The maintainer's first tuning, 2026-12-14: flowing boil for the reaper and the blot",
+		boil: {
+			"normal-jipandan": {
+				fps: 5,
+				poses: 4,
+				shift: 0.7,
+				wave: 0.6,
+				waveMin: 2,
+				waveMax: 300,
+				flow: 1,
+			},
+			mon1: { amp: 0.3, fps: 8, flow: 1 },
+		},
+	},
+};
 const SPEEDS = [1, 0.5, 0.25];
 const STEP = 1 / 60;
 const INK = "#2b2622";
@@ -390,6 +411,13 @@ export async function addBoilGallery(store, game) {
 					`<button type="button" data-look="${name}" title="${l.tip}">${name}</button>`,
 			)
 			.join("")}</div></section>
+		<section><h3>Saved sets</h3><p class="about">Sets every character at once.</p>
+		<div class="bg-buttons">${Object.entries(SETS)
+			.map(
+				([name, set]) =>
+					`<button type="button" data-set="${name}" title="${set.tip}">${name}</button>`,
+			)
+			.join("")}</div></section>
 		${GROUPS.map(
 			([g, about], i) =>
 				`<section><h3>${g}</h3><p class="about">${about}</p>${i === 4 ? `<div class="bg-buttons"><button type="button" id="bgReroll" title="Another set of random drawings">🎲 Reroll</button></div>` : ""}${groups[i].join("")}</section>`,
@@ -438,6 +466,13 @@ export async function addBoilGallery(store, game) {
 			buildSide();
 		};
 		side.querySelector("#bgCopy").onclick = copy;
+		for (const b of side.querySelectorAll("[data-set]"))
+			b.onclick = () => {
+				const set = SETS[b.dataset.set].boil;
+				for (const c of names) tuned[c] = { ...BOIL_DEFAULT, ...set[c] };
+				changed();
+				buildSide();
+			};
 		side.querySelector("#bgAll").onclick = () => {
 			for (const c of names) tuned[c] = { ...numbers };
 			changed();
