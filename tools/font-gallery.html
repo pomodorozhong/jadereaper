@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Font gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@300;400;700&family=Iansui&family=Cactus+Classical+Serif&family=Noto+Serif+TC:wght@400;700;900&family=Ma+Shan+Zheng&family=Zhi+Mang+Xing&family=Kalam:wght@300;400;700&family=Patrick+Hand&family=Caveat:wght@400;700&family=Caveat+Brush&family=Kaushan+Script&display=swap">
+<style>
+  /* Bakudai (莫大毛筆): about 7 to 8.5 MB per weight, unsubset, so it shows up a few seconds late. */
+  @font-face { font-family: 'Bakudai'; font-weight: 300; font-display: swap;
+    src: url(https://cdn.jsdelivr.net/gh/max32002/bakudaifont@1.49/webfont/Bakudai-Light.woff2) format('woff2'); }
+  @font-face { font-family: 'Bakudai'; font-weight: 400; font-display: swap;
+    src: url(https://cdn.jsdelivr.net/gh/max32002/bakudaifont@1.49/webfont/Bakudai-Regular.woff2) format('woff2'); }
+  @font-face { font-family: 'Bakudai'; font-weight: 700; font-display: swap;
+    src: url(https://cdn.jsdelivr.net/gh/max32002/bakudaifont@1.49/webfont/Bakudai-Bold.woff2) format('woff2'); }
+  :root {
+    --paper: #f3ead4; --paper-dark: #e4d7b8; --ink: #2b2622; --ink-soft: #5b5148;
+    --jade: #3f9d7a; --jade-dark: #2c6b57; --vermilion: #c2452d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 80px; background: var(--paper-dark); color: var(--ink);
+         font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft);
+       margin: 36px 0 12px; border-bottom: 1px solid var(--ink-soft); padding-bottom: 4px; }
+  p.note { margin: 0 0 8px; color: var(--ink-soft); max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; padding: 16px;
+          box-shadow: 4px 5px 0 rgba(43,38,34,.25); overflow: hidden; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; align-items: baseline;
+          font: 12px/1.3 ui-monospace, monospace; color: var(--ink-soft); margin-bottom: 10px; }
+  .meta b { color: var(--ink); font-size: 13px; }
+  .tag { padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; white-space: nowrap; }
+  .tag.bad { color: var(--vermilion); }
+  .title { font-size: 64px; line-height: 1.1; color: var(--jade-dark); }
+  .title .seal { display: inline-block; font-size: 22px; color: var(--paper); background: var(--vermilion);
+                 padding: 4px 6px; border-radius: 3px; vertical-align: middle; margin-left: 8px; line-height: 1.1; }
+  .head { font-size: 30px; line-height: 1.25; margin-top: 4px; }
+  .body { font-size: 18px; margin-top: 8px; }
+  .small { font-size: 14px; color: var(--ink-soft); margin-top: 6px; }
+  .btns { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { font-size: 20px; padding: 4px 16px; border: 2px solid var(--ink); border-radius: 3px; background: #fff8e6; }
+  .weights span { display: block; font-size: 20px; }
+  /* pairing */
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-bottom: 14px; }
+  .controls label { font-size: 13px; color: var(--ink-soft); display: flex; flex-direction: column; gap: 3px; }
+  select { font: inherit; padding: 4px 6px; background: var(--paper); border: 1px solid var(--ink); border-radius: 3px; }
+  .mock { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .screen { background: var(--paper); border: 2px solid var(--ink); border-radius: 4px; padding: 24px 20px;
+            text-align: center; box-shadow: 4px 5px 0 rgba(43,38,34,.25); }
+  .screen .t { font-family: var(--brush); font-size: 72px; line-height: 1.1; color: var(--jade-dark); }
+  .screen .s { font-family: var(--hand); font-size: 20px; margin: 6px 0 14px; }
+  .screen .b { font-family: var(--brush); font-size: 24px; display: inline-block; margin: 4px; padding: 4px 22px;
+               border: 2px solid var(--ink); border-radius: 3px; background: #fff8e6; }
+  .screen .h { font-family: var(--hand); font-size: 14px; color: var(--ink-soft); margin-top: 14px; }
+  .up { text-align: left; border: 2px solid var(--ink); border-radius: 3px; padding: 10px 12px; margin-top: 10px; background: #fff8e6; }
+  .up .n { font-family: var(--brush); font-size: 26px; color: var(--jade-dark); }
+  .up .n i { font-style: normal; font-size: 14px; color: var(--paper); background: var(--vermilion); padding: 1px 5px; border-radius: 2px; margin-left: 6px; }
+  .up .d { font-family: var(--hand); font-size: 17px; }
+  .hud { font-family: var(--hand); font-size: 18px; display: flex; justify-content: space-between; margin-top: 14px; }
+  .hud b { color: var(--jade-dark); font-size: 22px; }
+  .num { font-family: var(--num); font-weight: var(--numw); font-style: normal; }
+  .digits { margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(--ink-soft); }
+  .digits .big { font-size: 40px; line-height: 1.1; color: var(--jade-dark); }
+  .digits .row { font-size: 22px; display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jade Reaper font gallery</h1>
+  <p class="note">Compares candidate fonts for the UI on mock screens, for picking the English UI fonts (#3). Open this file in a browser; nothing else uses it. Fonts load from Google Fonts, so this needs a network connection. Chen Yuluoyan is left out because it is not on Google Fonts.</p>
+
+  <h2>Try a pairing on mock screens</h2>
+  <div class="controls">
+    <label>Chinese title (brush)<select id="zhB"></select></label>
+    <label>Chinese body (hand)<select id="zhH"></select></label>
+    <label>English title (brush)<select id="enB"></select></label>
+    <label>English body (hand)<select id="enH"></select></label>
+    <label>Numbers (both languages)<select id="num"></select></label>
+    <label>Numbers weight<select id="numw"><option value="400">Regular</option><option value="700" selected>Bold</option></select></label>
+  </div>
+  <div class="mock" id="mock"></div>
+
+  <h2>Chinese fonts (Traditional)</h2>
+  <div class="grid" id="zh"></div>
+
+  <h2>Simplified-only brush fonts, shown with the game's Traditional text</h2>
+  <p class="note">Characters the font lacks fall back to a system font, so look for mismatched strokes inside a line.</p>
+  <div class="grid" id="sc"></div>
+
+  <h2>English fonts</h2>
+  <div class="grid" id="en"></div>
+</main>
+
+<script>
+const ZH = [
+  { f: 'Bakudai', w: [300, 400, 700], note: 'ink brush · 莫大毛筆 · ~7 MB/weight' },
+  { f: 'LXGW WenKai TC', w: [300, 400, 700], note: 'Kai, brush-derived' },
+  { f: 'Iansui', w: [400], note: 'pencil handwriting' },
+  { f: 'Cactus Classical Serif', w: [400], note: 'woodblock print' },
+  { f: 'Noto Serif TC', w: [400, 700, 900], note: 'standard serif' },
+];
+const SC = [
+  { f: 'Ma Shan Zheng', w: [400], note: 'heavy brush', bad: true },
+  { f: 'Zhi Mang Xing', w: [400], note: 'running script', bad: true },
+];
+const EN = [
+  { f: 'Kalam', w: [300, 400, 700], note: 'pen handwriting' },
+  { f: 'Patrick Hand', w: [400], note: 'neat handwriting' },
+  { f: 'Caveat', w: [400, 700], note: 'quick handwriting' },
+  { f: 'Caveat Brush', w: [400], note: 'dry brush' },
+  { f: 'Kaushan Script', w: [400], note: 'bold brush script' },
+];
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const meta = (o) => `<div class="meta"><b>${o.f}</b><span class="tag ${o.bad ? 'bad' : ''}">${o.note}${o.bad ? ' · Simplified only' : ''}</span></div>`;
+const heavy = (o) => o.w[o.w.length - 1];
+
+function zhCard(o) {
+  return `<div class="card" style="font-family:'${o.f}',serif">${meta(o)}
+    <div class="title" style="font-weight:${heavy(o)}">玉鐮<span class="seal">新<br>紀錄</span></div>
+    <div class="head" style="font-weight:${heavy(o)}">墨色吞沒了你</div>
+    <div class="body">斬除墨靈，撐得越久越好。朝你面向的方向揮出弧形斬擊。範圍更廣，威力更強。</div>
+    <div class="small">最佳：12:34 · 斬殺 1,580 · 等級 27 · 共 9 局　傷害 +12%</div>
+    <div class="btns" style="font-weight:${heavy(o)}"><span class="btn">開始</span><span class="btn">設定</span><span class="btn">再試一次</span></div>
+    ${o.w.length > 1 ? `<div class="weights small">${o.w.map((w) => `<span style="font-weight:${w}">${w}　死神之鐮 紙符 玉珠 靈波 癒合</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+function enCard(o) {
+  return `<div class="card" style="font-family:'${o.f}',cursive">${meta(o)}
+    <div class="title" style="font-weight:${heavy(o)};font-size:56px">Jade Reaper</div>
+    <div class="head" style="font-weight:${heavy(o)}">The ink swallowed you</div>
+    <div class="body">Cut down the ink spirits and last as long as you can. Sweeps an arc where you face. Wider and stronger.</div>
+    <div class="small">Best: 12:34 · 1,580 kills · Level 27 · 9 runs &nbsp; Damage +12%</div>
+    <div class="btns" style="font-weight:${heavy(o)}"><span class="btn">Begin</span><span class="btn">Settings</span><span class="btn">Try again</span></div>
+    ${o.w.length > 1 ? `<div class="weights small">${o.w.map((w) => `<span style="font-weight:${w}">${w} &nbsp; Reaper's Scythe · Paper Talisman</span>`).join('')}</div>` : ''}
+  </div>`;
+}
+document.getElementById('zh').innerHTML = ZH.map(zhCard).join('');
+document.getElementById('sc').innerHTML = SC.map(zhCard).join('');
+document.getElementById('en').innerHTML = EN.map(enCard).join('');
+
+// Pairing: Latin font first, Chinese font second, so each script picks its own face,
+// which is how the game's stacks would be written.
+const sel = { zhB: [ZH, 'Bakudai'], zhH: [ZH, 'LXGW WenKai TC'], enB: [EN, 'Caveat Brush'], enH: [EN, 'Kalam'], num: [[...EN, ...ZH], 'Kalam'] };
+for (const [id, [list, def]] of Object.entries(sel)) {
+  const el = document.getElementById(id);
+  el.innerHTML = list.map((o) => `<option${o.f === def ? ' selected' : ''}>${esc(o.f)}</option>`).join('');
+  el.onchange = render;
+}
+document.getElementById('numw').onchange = render;
+// Wraps a number, time, percent or arrow so it uses the numbers font.
+const n = (s) => `<span class="num">${s}</span>`;
+const digits = () => `<div class="digits">
+  <div class="big">${n('0123456789')}</div>
+  <div class="row">${n('12:34')}${n('1,580')}${n('+30%')}${n('×3')}${n('Lv 27')}${n('2 → 3')}</div></div>`;
+function render() {
+  const v = (id) => document.getElementById(id).value;
+  const mock = document.getElementById('mock');
+  mock.style.setProperty('--brush', `'${v('enB')}', '${v('zhB')}', serif`);
+  mock.style.setProperty('--hand', `'${v('enH')}', '${v('zhH')}', cursive`);
+  mock.style.setProperty('--num', `'${v('num')}', '${v('enH')}', '${v('zhH')}', cursive`);
+  mock.style.setProperty('--numw', v('numw'));
+  const bw = (ZH.find((o) => o.f === v('zhB')).w.slice(-1)[0]);
+  mock.innerHTML = `
+    <div class="screen" style="--bw:${bw}">
+      <div class="t" style="font-weight:${bw}">玉鐮</div>
+      <div class="s">斬除墨靈，撐得越久越好。</div>
+      <div><span class="b" style="font-weight:${bw}">開始</span><span class="b" style="font-weight:${bw}">設定</span></div>
+      <div class="up"><div class="n" style="font-weight:${bw}">死神之鐮<i>新</i></div><div class="d">朝你面向的方向揮出弧形斬擊。範圍更廣，威力更強。</div></div>
+      <div class="up"><div class="n" style="font-weight:${bw}">玉引</div><div class="d">拾取範圍 ${n('+30%')}。等級 ${n('2 → 3')}</div></div>
+      <div class="hud"><span>等級 <b class="num">27</b></span><span><b class="num">12:34</b></span><span>斬殺 <b class="num">1,580</b></span></div>
+      <div class="h">用 WASD、方向鍵或手把搖桿移動。按 Esc 或 Start 暫停。</div>
+      ${digits()}
+    </div>
+    <div class="screen">
+      <div class="t" style="font-size:60px">Jade Reaper</div>
+      <div class="s">Cut down the ink spirits and last as long as you can.</div>
+      <div><span class="b">Begin</span><span class="b">Settings</span></div>
+      <div class="up"><div class="n">Reaper's Scythe<i>NEW</i></div><div class="d">Sweeps an arc where you face. Wider and stronger.</div></div>
+      <div class="up"><div class="n">Jade Pull</div><div class="d">Pickup range ${n('+30%')}. Rank ${n('2 → 3')}</div></div>
+      <div class="hud"><span>Level <b class="num">27</b></span><span><b class="num">12:34</b></span><span>Kills <b class="num">1,580</b></span></div>
+      <div class="h">Move with WASD, arrow keys or a gamepad stick. Esc or Start to pause.</div>
+      ${digits()}
+    </div>`;
+}
+render();
+</script>
+</body>
+</html>
